@@ -134,29 +134,29 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      onPopInvoked: (pop) async {
-        token = await Common.getSharedPref("token");
-        ProjectDashboardPermission =
-            await Common.getSharedPref("ProjectDashboardPermission");
-        LeadDashboard = await Common.getSharedPref("LeadDashboard");
-        if (context.mounted) {
-          // Navigator.push(
-          //     context,
-          //     MaterialPageRoute(
-          //       builder: (context) => Dashboard(token),
-          //     ));
-          ProjectDashboardPermission == "true"
-              ? Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => ProjectDashboard()),
-                )
-              : Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => DashboardLeadNewUpdatedTwo(token)),
-                );
-        }
-      },
+      // onPopInvoked: (pop) async {
+      //   token = await Common.getSharedPref("token");
+      //   ProjectDashboardPermission =
+      //       await Common.getSharedPref("ProjectDashboardPermission");
+      //   LeadDashboard = await Common.getSharedPref("LeadDashboard");
+      //   if (context.mounted) {
+      //     // Navigator.push(
+      //     //     context,
+      //     //     MaterialPageRoute(
+      //     //       builder: (context) => Dashboard(token),
+      //     //     ));
+      //     ProjectDashboardPermission == "true"
+      //         ? Navigator.push(
+      //             context,
+      //             MaterialPageRoute(builder: (context) => ProjectDashboard()),
+      //           )
+      //         : Navigator.push(
+      //             context,
+      //             MaterialPageRoute(
+      //                 builder: (context) => DashboardLeadNewUpdatedTwo(token)),
+      //           );
+      //   }
+      // },
       child: SafeArea(
           child: DefaultTabController(
               length: 2,
