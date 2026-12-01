@@ -4144,7 +4144,7 @@ class _ProjectDashboardState extends State<ProjectDashboard> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              if (runningTasks!.data.length > 5)
+                              if (runningTasks!.total > 5)
                                 TextButton(
                                   onPressed: () {
                                     Navigator.push(

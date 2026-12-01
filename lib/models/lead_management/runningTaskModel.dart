@@ -1,19 +1,24 @@
 class RunningTasksResponse {
   final bool status;
   final String message;
+  final int total;
   final List<RunningTask> data;
 
   RunningTasksResponse({
     required this.status,
     required this.message,
+    required this.total,
     required this.data,
   });
 
   factory RunningTasksResponse.fromJson(Map<String, dynamic> json) {
+    final dataJson = json['data'] as Map<String, dynamic>? ?? {};
+
     return RunningTasksResponse(
       status: json['status'] ?? false,
       message: json['message'] ?? '',
-      data: (json['data'] as List<dynamic>? ?? [])
+      total: dataJson['total'] ?? 0,
+      data: (dataJson['list'] as List<dynamic>? ?? [])
           .map((e) => RunningTask.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
@@ -22,7 +27,10 @@ class RunningTasksResponse {
   Map<String, dynamic> toJson() => {
         'status': status,
         'message': message,
-        'data': data.map((e) => e.toJson()).toList(),
+        'data': {
+          'total': total,
+          'list': data.map((e) => e.toJson()).toList(),
+        },
       };
 }
 
