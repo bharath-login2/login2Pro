@@ -2162,7 +2162,7 @@ class _HomePageState extends State<HomePage> {
                 endDrawer: DraweScreen(widget.token!),
                 floatingActionButtonLocation:
                     FloatingActionButtonLocation.centerDocked,
-                floatingActionButton: FloatingActionButton(
+               floatingActionButton: FloatingActionButton(
                   backgroundColor: Color(0xFF2a86c9),
                   onPressed: () {
                     // MenuDashboard =="true"?
@@ -2208,13 +2208,49 @@ class _HomePageState extends State<HomePage> {
                                                 builder: (context) =>
                                                     MinimalDashboard(token)),
                                           )
-                                        : Navigator.pushReplacement(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (context) =>
-                                                    DashboardLeadNewUpdatedTwo(
-                                                        token)),
-                                          );
+                                        : viewLeadPermission == "true"
+                                            ? Navigator.pushReplacement(
+                                                context,
+                                                MaterialPageRoute(
+                                                    builder: (context) =>
+                                                        DashboardLeadNewUpdatedTwo(
+                                                            token)),
+                                              )
+                                            : ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                                SnackBar(
+                                                  behavior:
+                                                      SnackBarBehavior.floating,
+                                                  backgroundColor:
+                                                      Colors.red.shade700,
+                                                  margin:
+                                                      const EdgeInsets.fromLTRB(
+                                                          16, 0, 16, 20),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12),
+                                                  ),
+                                                  content: const Row(
+                                                    children: [
+                                                      Icon(Icons.lock_outline,
+                                                          color: Colors.white),
+                                                      SizedBox(width: 12),
+                                                      Expanded(
+                                                        child: Text(
+                                                          'No dashboard access',
+                                                          style: TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
                   },
                   child: Image.asset("assets/icons/menu.png",
                       width: 25), //icon inside button
