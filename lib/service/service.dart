@@ -19056,7 +19056,7 @@ class HttpService {
 
     try {
       final response = await _dio.post(
-        "${await Config.getUrl()}getLabourLists", // change to your real endpoint
+        "${await Config.getUrl()}getLabourLists",
         data: FormData.fromMap(data),
       );
 
@@ -19067,6 +19067,37 @@ class HttpService {
     } catch (e) {
       log("getStaffRates error: $e");
     }
+    return null;
+  }
+
+  //get Rental Bill PDF
+  static Future<Uint8List?> getRentalBillPdf({
+    required String rentId,
+  }) async {
+    final token = await Common.getSharedPref("token");
+
+    final data = {
+      'token': token,
+      'rent_id': rentId,
+    };
+
+    try {
+      final response = await _dio.post(
+        "${await Config.getUrl()}print_bill",
+        data: FormData.fromMap(data),
+        options: Options(
+          responseType: ResponseType.bytes,
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        log("getRentalBillPdf success");
+        return Uint8List.fromList(response.data);
+      }
+    } catch (e) {
+      log("getRentalBillPdf error: $e");
+    }
+
     return null;
   }
 }

@@ -6,6 +6,7 @@ import 'package:login2/models/rental/rentalIssueModel.dart';
 import 'package:login2/screens/rental/addRentalIssuePage.dart';
 import 'package:login2/screens/rental/addRentalReturnPage.dart';
 import 'package:login2/screens/rental/rentIssueDetailsPage.dart';
+import 'package:login2/screens/rental/rentalBillPage.dart';
 import 'package:login2/service/service.dart';
 
 class RentalIssueListPage extends StatefulWidget {
@@ -835,6 +836,15 @@ class _RentalIssueListPageState extends State<RentalIssueListPage> {
                                     RentIssueDetailsPage(rentId: item.rentId),
                               ),
                             ).then((_) => _loadRentalIssues());
+                          } else if (value == 'print') {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => RentalBillPage(
+                                  rentId: item.rentId,
+                                ),
+                              ),
+                            );
                           }
                         },
                         itemBuilder: (context) => [
@@ -857,6 +867,17 @@ class _RentalIssueListPageState extends State<RentalIssueListPage> {
                                     size: 18, color: Colors.orange),
                                 SizedBox(width: 8),
                                 Text('Edit'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'print',
+                            child: Row(
+                              children: [
+                                Icon(Icons.print_outlined,
+                                    size: 18, color: Colors.green),
+                                SizedBox(width: 8),
+                                Text('Print Bill'),
                               ],
                             ),
                           ),
@@ -896,42 +917,44 @@ class _RentalIssueListPageState extends State<RentalIssueListPage> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        item.returned == 0 ?
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AddRentalReturnPage(
-                            customerId: item.customerId,
-                            customerName: item.customerName,
-                            locationId: item.locationId,
-                            customerStaffId: item.customerStaffId,
-                            customerStaffName: item.customerStaffName,
-                            rentId: item.rentId,
-                            issueDate: item.fromDate,
-                             invoiceNumber: item.invoiceNo,
+                  item.returned == 0
+                      ? ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AddRentalReturnPage(
+                                  customerId: item.customerId,
+                                  customerName: item.customerName,
+                                  locationId: item.locationId,
+                                  customerStaffId: item.customerStaffId,
+                                  customerStaffName: item.customerStaffName,
+                                  rentId: item.rentId,
+                                  issueDate: item.fromDate,
+                                  invoiceNumber: item.invoiceNo,
+                                ),
+                              ),
+                            ).then((_) {
+                              _loadRentalIssues();
+                            });
+                          },
+                          icon: const Icon(Icons.keyboard_return, size: 14),
+                          label: const Text('Return',
+                              style: TextStyle(fontSize: 12)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 0,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                        ),
-                      ).then((_) {
-                        _loadRentalIssues();
-                      });
-                    },
-                    icon: const Icon(Icons.keyboard_return, size: 14),
-                    label: const Text('Return', style: TextStyle(fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 0,
-                      ),
-                      minimumSize: const Size(0, 32),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ):SizedBox(),
+                        )
+                      : SizedBox(),
                 ],
               ),
             ],
@@ -1120,7 +1143,7 @@ class _RentalIssueListPageState extends State<RentalIssueListPage> {
           //   ),
           // ),
           const SizedBox(height: 8),
-           if (!_isLoading)
+          if (!_isLoading)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Container(
