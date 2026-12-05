@@ -88,8 +88,15 @@ class _NotificationPageServiceState extends State<NotificationPageService> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-        backgroundColor: const Color.fromARGB(255, 16, 37, 105),
+        backgroundColor: const Color(0xFF2a86c9),
         foregroundColor: Colors.white,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF2a86c9), Color(0xFF406dbe)],
+            ),
+          ),
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

@@ -102,6 +102,10 @@ class WorkOrderData {
   String serviceCharge;
   String serviceType;
   String branchId;
+  String customerSite;
+  String customerSiteName;
+  String contactPerson;
+  String contactPersonName;
   int hasInvoice;
   dynamic productImages;
   dynamic warrantyImages;
@@ -150,6 +154,10 @@ class WorkOrderData {
     this.serviceCharge = '',
     this.serviceType = '',
     this.branchId = '',
+    this.customerSite = '',
+    this.customerSiteName = '',
+    this.contactPerson = '',
+    this.contactPersonName = '',
     this.hasInvoice = 0,
     this.productImages,
     this.warrantyImages,
@@ -161,6 +169,14 @@ class WorkOrderData {
     if (val is String) return val;
     if (val is List || val is Map) return jsonEncode(val);
     return val.toString();
+  }
+
+  static String _firstNonEmpty(List<dynamic> values) {
+    for (final v in values) {
+      final s = _asString(v).trim();
+      if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
+    }
+    return '';
   }
 
   factory WorkOrderData.fromJson(Map<String, dynamic> json) => WorkOrderData(
@@ -219,6 +235,30 @@ class WorkOrderData {
             json["editservice_type"]?.toString() ??
             '',
         branchId: (json["branch_id"] ?? json["branchId"] ?? '').toString(),
+        customerSite: _firstNonEmpty([
+          json["customer_site_id"],
+          json["customer_site"],
+          json["site_id"],
+          json["customer_branch_id"],
+          json["editcustomer_site"],
+        ]),
+        customerSiteName: _firstNonEmpty([
+          json["customer_site_name"],
+          json["site_name"],
+          json["customer_branch_name"],
+          json["site"],
+        ]),
+        contactPerson: _firstNonEmpty([
+          json["customer_staff_id"],
+          json["contact_person_id"],
+          json["contact_person"],
+          json["customer_staff"],
+          json["editcontact_person"],
+        ]),
+        contactPersonName: _firstNonEmpty([
+          json["customer_staff_name"],
+          json["contact_person_name"],
+        ]),
         hasInvoice: int.tryParse(
                 (json["has_invoice"] ?? json["hasInvoice"] ?? '0')
                     .toString()) ??

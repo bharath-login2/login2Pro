@@ -5089,9 +5089,23 @@ class _WorkListPageState extends State<WorkListPage>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
 
+  static const List<Map<String, String>> _statusFilters = [
+    {"label": "All", "typeId": "5", "title": "All Works"},
+    {"label": "New", "typeId": "1", "title": "New Work"},
+    {"label": "Pending", "typeId": "2", "title": "Pending Work"},
+    {"label": "In Progress", "typeId": "3", "title": "Ongoing Work"},
+    {"label": "Completed", "typeId": "4", "title": "Completed Work"},
+    {"label": "Overdue", "typeId": "over_due", "title": "Overdue Work"},
+  ];
+
+  late String _selectedTypeId;
+  late String _currentPageTitle;
+
   @override
   void initState() {
     super.initState();
+    _selectedTypeId = widget.typeId;
+    _currentPageTitle = widget.pageTitle;
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
@@ -5379,8 +5393,7 @@ class _WorkListPageState extends State<WorkListPage>
 
   List<WorkOrder> get _filteredWorkOrders {
     var list = workOrders;
-    if (widget.excludeCompleted ||
-        widget.pageTitle.toLowerCase().contains("overdue")) {
+    if (widget.excludeCompleted && _selectedTypeId != "over_due") {
       list = list.where((w) => _isWorkOverdue(w)).toList();
     }
     if (_searchQuery.trim().isEmpty) return list;
@@ -5624,6 +5637,7 @@ class _WorkListPageState extends State<WorkListPage>
   }
 
   Future<void> _fetchWorkList() async {
+    final requestedTypeId = _selectedTypeId;
     setState(() => isLoading = true);
     final today = DateTime.now().toIso8601String().split('T').first;
     final staffId = await Common.getSharedPref("staff_id") ?? "1";
@@ -5633,22 +5647,28 @@ class _WorkListPageState extends State<WorkListPage>
       final model = await httpService.getWorkList(
         staffId,
         today,
-        widget.typeId,
+        requestedTypeId,
       );
+      if (!mounted || _selectedTypeId != requestedTypeId) return;
       if (model != null && model.data?.lists != null) {
         var list = model.data!.lists!;
-        if (widget.excludeCompleted ||
-            widget.pageTitle.toLowerCase().contains("overdue")) {
+        if (widget.excludeCompleted && requestedTypeId != "over_due") {
           list = list.where((w) => _isWorkOverdue(w)).toList();
         }
         setState(() {
           workOrders = list;
         });
+      } else {
+        setState(() {
+          workOrders = [];
+        });
       }
     } catch (e) {
       log("Error fetching work list: $e");
     } finally {
-      setState(() => isLoading = false);
+      if (mounted && _selectedTypeId == requestedTypeId) {
+        setState(() => isLoading = false);
+      }
     }
   }
 
@@ -10123,7 +10143,7 @@ class _WorkListPageState extends State<WorkListPage>
           ),
           child: AppBar(
             title: Text(
-              widget.pageTitle,
+              _currentPageTitle,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -10197,6 +10217,63 @@ class _WorkListPageState extends State<WorkListPage>
             ),
           ),
 
+          // Status filter chips
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: _statusFilters.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final filter = _statusFilters[index];
+                final typeId = filter["typeId"]!;
+                final label = filter["label"]!;
+                final title = filter["title"]!;
+                final bool isSelected = _selectedTypeId == typeId;
+                final Color activeColor = typeId == "over_due"
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFF2a86c9);
+
+                return ChoiceChip(
+                  label: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color:
+                          isSelected ? Colors.white : const Color(0xFF475569),
+                    ),
+                  ),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  selectedColor: activeColor,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: isSelected
+                        ? activeColor
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  onSelected: (_) {
+                    if (_selectedTypeId == typeId) return;
+                    setState(() {
+                      _selectedTypeId = typeId;
+                      _currentPageTitle = title;
+                      workOrders = [];
+                    });
+                    _fetchWorkList();
+                  },
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
           // Header summary badge bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
@@ -10206,7 +10283,7 @@ class _WorkListPageState extends State<WorkListPage>
                 Row(
                   children: [
                     Text(
-                      widget.pageTitle,
+                      _currentPageTitle,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

@@ -726,8 +726,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       MaterialPageRoute(
                         builder: (_) => const WorkListPage(
                           pageTitle: "Overdue Work",
-                          typeId: "5",
-                          excludeCompleted: true,
+                          typeId: "over_due",
                         ),
                       ),
                     ).then((_) => _refreshPage()),

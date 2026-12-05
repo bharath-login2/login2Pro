@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:login2/models/lead_management/addLeadCommonDataModel.dart';
 import 'package:login2/models/serviceman/customerModel.dart';
+import 'package:login2/models/serviceman/customerSiteStaffModel.dart';
 import 'package:login2/models/serviceman/customerTypeModel.dart';
 import 'package:login2/models/serviceman/receivedThroughModel.dart';
 import 'package:login2/models/serviceman/staffModel.dart';
@@ -59,6 +60,16 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
   String? _tokenBranchName;
   String? _selectedBranchId;
   String? _selectedCustomerId;
+  String? _selectedCustomerSite;
+  String? _selectedCustomerSiteName;
+  String? _selectedContactPerson;
+  String? _selectedContactPersonName;
+  List<CustomerSiteItem> _customerSites = [];
+  List<CustomerStaffItem> _customerStaff = [];
+  bool _isLoadingCustomerSites = false;
+  bool _isLoadingCustomerStaff = false;
+  String? _customerSitesError;
+  String? _customerStaffError;
 
   bool get _isBranchReadOnly =>
       _tokenBranchId != null &&
@@ -66,8 +77,7 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
       _tokenBranchId!.trim() != '0' &&
       _tokenBranchId!.trim() != 'null';
 
-  bool get _shouldShowBranchField =>
-      isMultiBranch.toUpperCase() == 'Y';
+  bool get _shouldShowBranchField => isMultiBranch.toUpperCase() == 'Y';
   String? _selectedCustomerType;
   String? _selectedPriority;
   String? _selectedProduct;
@@ -155,15 +165,15 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     return '';
   }
 
-  Future<CustomerModelService?> _fetchCustomersByBranch(String? branchId) async {
+  Future<CustomerModelService?> _fetchCustomersByBranch(
+      String? branchId) async {
     final trimmedBranch = branchId?.trim() ?? '';
     final model = await HttpService().getCustomerListService(
       branchId: trimmedBranch.isNotEmpty ? trimmedBranch : null,
     );
     if (model == null) return CustomerModelService(status: "true", data: []);
     if (trimmedBranch.isNotEmpty) {
-      final hasBranchId =
-          model.data.any((c) => c.branchId.trim().isNotEmpty);
+      final hasBranchId = model.data.any((c) => c.branchId.trim().isNotEmpty);
       if (hasBranchId) {
         final filtered = model.data
             .where((c) => c.branchId.trim() == trimmedBranch)
@@ -190,8 +200,7 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     );
     if (model == null) return StaffsModel(status: "true", data: []);
     if (trimmedBranch.isNotEmpty) {
-      final hasBranchId =
-          model.data.any((s) => s.branchId.trim().isNotEmpty);
+      final hasBranchId = model.data.any((s) => s.branchId.trim().isNotEmpty);
       if (hasBranchId) {
         final filtered = model.data
             .where((s) => s.branchId.trim() == trimmedBranch)
@@ -216,6 +225,16 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     setState(() {
       _selectedBranchId = branchId;
       _selectedCustomerId = null;
+      _selectedCustomerSite = null;
+      _selectedCustomerSiteName = null;
+      _selectedContactPerson = null;
+      _selectedContactPersonName = null;
+      _customerSites = [];
+      _customerStaff = [];
+      _isLoadingCustomerSites = false;
+      _isLoadingCustomerStaff = false;
+      _customerSitesError = null;
+      _customerStaffError = null;
       _selectedServiceMan = null;
       _customerError = false;
       _phoneController.clear();
@@ -254,9 +273,12 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
       String id = '';
       String name = '';
       if (b is Map) {
-        id = (b['branch_id'] ?? b['branchId'] ?? b['id'] ?? '').toString().trim();
-        name =
-            (b['branch_name'] ?? b['branchName'] ?? b['name'] ?? '').toString().trim();
+        id = (b['branch_id'] ?? b['branchId'] ?? b['id'] ?? '')
+            .toString()
+            .trim();
+        name = (b['branch_name'] ?? b['branchName'] ?? b['name'] ?? '')
+            .toString()
+            .trim();
       } else {
         try {
           id = (b.branchId ?? '').toString().trim();
@@ -312,17 +334,14 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
         final Map<String, dynamic> jwtData = jwt['data'] is Map
             ? Map<String, dynamic>.from(jwt['data'] as Map)
             : jwt;
-        jwtRole = (jwtData['role'] ??
-                jwtData['roleId'] ??
-                jwtData['role_id'] ??
-                '')
-            .toString()
-            .trim();
-        jwtMultiBranch = (jwtData['is_multi_branch'] ??
-                jwtData['isMultiBranch'] ??
-                '')
-            .toString()
-            .trim();
+        jwtRole =
+            (jwtData['role'] ?? jwtData['roleId'] ?? jwtData['role_id'] ?? '')
+                .toString()
+                .trim();
+        jwtMultiBranch =
+            (jwtData['is_multi_branch'] ?? jwtData['isMultiBranch'] ?? '')
+                .toString()
+                .trim();
         final rawBId = jwtData['branch_id'] ??
             jwtData['branchId'] ??
             jwtData['branch'] ??
@@ -626,14 +645,242 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     );
 
     if (selected != null) {
-      setState(() {
-        _customerError = false;
-        _selectedCustomerId = selected.id;
-        _phoneController.text = selected.contactNo;
-        _addressController.text = selected.address;
-        _emailController.text = selected.emailId;
-      });
+      _onCustomerSelected(selected);
     }
+  }
+
+  bool _isValidCustomerId(String? customerId) {
+    final trimmed = customerId?.trim() ?? '';
+    return trimmed.isNotEmpty &&
+        trimmed != '0' &&
+        trimmed.toLowerCase() != 'null';
+  }
+
+  void _onCustomerSelected(CustomerDetails selected) {
+    setState(() {
+      _customerError = false;
+      _selectedCustomerId = selected.id;
+      _selectedCustomerSite = null;
+      _selectedCustomerSiteName = null;
+      _selectedContactPerson = null;
+      _selectedContactPersonName = null;
+      _customerSites = [];
+      _customerStaff = [];
+      _customerSitesError = null;
+      _customerStaffError = null;
+      _phoneController.text = selected.contactNo;
+      _addressController.text = selected.address;
+      _emailController.text = selected.emailId;
+    });
+    if (_isValidCustomerId(selected.id)) {
+      _loadCustomerSitesAndStaff(selected.id);
+    }
+  }
+
+  Future<void> _loadCustomerSitesAndStaff(String customerId) async {
+    final targetId = customerId.trim();
+    if (!_isValidCustomerId(targetId)) return;
+
+    setState(() {
+      _isLoadingCustomerSites = true;
+      _isLoadingCustomerStaff = true;
+      _customerSitesError = null;
+      _customerStaffError = null;
+    });
+
+    final results = await Future.wait([
+      HttpService().getCustomerSites(targetId),
+      HttpService().getCustomerStaff(targetId),
+    ]);
+
+    if (!mounted || (_selectedCustomerId?.trim() ?? '') != targetId) return;
+
+    final sitesRes = results[0] as CustomerSitesResponse;
+    final staffRes = results[1] as CustomerStaffResponse;
+
+    setState(() {
+      _customerSites = sitesRes.data;
+      _customerStaff = staffRes.data;
+      _customerSitesError = sitesRes.error;
+      _customerStaffError = staffRes.error;
+      _isLoadingCustomerSites = false;
+      _isLoadingCustomerStaff = false;
+    });
+  }
+
+  Future<void> _showSearchablePicker<T>({
+    required String title,
+    required String searchHint,
+    required List<T> items,
+    required String Function(T) getTitle,
+    String Function(T)? getSubtitle,
+    required bool isLoading,
+    required String? errorText,
+    required String emptyText,
+    required VoidCallback onRetry,
+    required ValueChanged<T> onSelected,
+  }) async {
+    if (!_isValidCustomerId(_selectedCustomerId)) {
+      _showError('Please select a customer first');
+      return;
+    }
+
+    final T? picked = await showDialog<T>(
+      context: context,
+      builder: (context) {
+        List<T> filteredList = List<T>.from(items);
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(title,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  decoration:
+                      _decoration(searchHint, icon: Icons.search_rounded),
+                  onChanged: (value) {
+                    final query = value.trim().toLowerCase();
+                    setDialogState(() {
+                      filteredList = items.where((item) {
+                        final t = getTitle(item).toLowerCase();
+                        final s = (getSubtitle?.call(item) ?? '').toLowerCase();
+                        return t.contains(query) || s.contains(query);
+                      }).toList();
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 300,
+                  width: double.maxFinite,
+                  child: isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : errorText != null && items.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(errorText,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          color: Colors.redAccent)),
+                                  const SizedBox(height: 12),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).pop();
+                                      onRetry();
+                                    },
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : filteredList.isEmpty
+                              ? Center(
+                                  child: Text(emptyText,
+                                      style:
+                                          const TextStyle(color: _textMuted)),
+                                )
+                              : ListView.separated(
+                                  itemCount: filteredList.length,
+                                  separatorBuilder: (_, __) =>
+                                      const Divider(height: 1, color: _border),
+                                  itemBuilder: (context, index) {
+                                    final item = filteredList[index];
+                                    final itemTitle = getTitle(item);
+                                    final itemSub =
+                                        getSubtitle?.call(item) ?? '';
+                                    return ListTile(
+                                      dense: true,
+                                      leading: CircleAvatar(
+                                        radius: 16,
+                                        backgroundColor:
+                                            _primary.withOpacity(0.12),
+                                        child: Text(
+                                          itemTitle.isNotEmpty
+                                              ? itemTitle[0].toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                              color: _primary,
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                      title: Text(itemTitle),
+                                      subtitle: itemSub.isNotEmpty
+                                          ? Text(itemSub)
+                                          : null,
+                                      onTap: () =>
+                                          Navigator.of(context).pop(item),
+                                    );
+                                  },
+                                ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (picked != null) {
+      onSelected(picked);
+    }
+  }
+
+  Future<void> _showCustomerSitePicker() async {
+    await _showSearchablePicker<CustomerSiteItem>(
+      title: 'Select Customer Site',
+      searchHint: 'Search site',
+      items: _customerSites,
+      getTitle: (s) => s.name,
+      getSubtitle: (s) => s.address,
+      isLoading: _isLoadingCustomerSites,
+      errorText: _customerSitesError,
+      emptyText: 'No customer sites found',
+      onRetry: () {
+        if (_isValidCustomerId(_selectedCustomerId)) {
+          _loadCustomerSitesAndStaff(_selectedCustomerId!);
+        }
+      },
+      onSelected: (site) {
+        setState(() {
+          _selectedCustomerSite = site.id;
+          _selectedCustomerSiteName = site.name;
+        });
+      },
+    );
+  }
+
+  Future<void> _showContactPersonPicker() async {
+    await _showSearchablePicker<CustomerStaffItem>(
+      title: 'Select Contact Person',
+      searchHint: 'Search contact person',
+      items: _customerStaff,
+      getTitle: (s) => s.name,
+      getSubtitle: (s) => [
+        if (s.designation.isNotEmpty) s.designation,
+        if (s.phone.isNotEmpty) s.phone,
+      ].join(' • '),
+      isLoading: _isLoadingCustomerStaff,
+      errorText: _customerStaffError,
+      emptyText: 'No contact persons found',
+      onRetry: () {
+        if (_isValidCustomerId(_selectedCustomerId)) {
+          _loadCustomerSitesAndStaff(_selectedCustomerId!);
+        }
+      },
+      onSelected: (person) {
+        setState(() {
+          _selectedContactPerson = person.id;
+          _selectedContactPersonName = person.name;
+        });
+      },
+    );
   }
 
   // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Accessories picker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -797,8 +1044,7 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     if (newCustomer != null) {
       try {
         final refreshedModel = multiBranch == 'true'
-            ? (_selectedBranchId != null &&
-                    _selectedBranchId!.trim().isNotEmpty
+            ? (_selectedBranchId != null && _selectedBranchId!.trim().isNotEmpty
                 ? await _fetchCustomersByBranch(_selectedBranchId!.trim())
                 : CustomerModelService(status: "true", data: []))
             : await HttpService().getCustomerListService();
@@ -835,14 +1081,161 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
         matchedCustomer = newCustomer;
       }
 
-      setState(() {
-        _customerError = false;
-        _selectedCustomerId = matchedCustomer!.id;
-        _phoneController.text = matchedCustomer.contactNo;
-        _addressController.text = matchedCustomer.address;
-        _emailController.text = matchedCustomer.emailId;
-      });
+      _onCustomerSelected(matchedCustomer);
     }
+  }
+
+  Future<void> _openAddNewCustomerSitePopup() async {
+    if (!_isValidCustomerId(_selectedCustomerId)) {
+      _showError('Please select a customer first');
+      return;
+    }
+    final customerId = _selectedCustomerId!.trim();
+
+    await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => QuickAddSingleFieldDialog(
+        title: "Add Customer Site",
+        fieldLabel: "Site Name",
+        hintText: "Enter site name",
+        onSubmit: (value) async {
+          final token = await Common.getSharedPref("token") ?? '';
+          final formData = FormData.fromMap({
+            "token": token,
+            "customer_id": customerId,
+            "branch_name": value,
+            "site_name": value,
+          });
+
+          final response = await HttpService.postServiceCustomerSite(formData);
+
+          if (!_isQuickAddSuccess(response)) {
+            Common.toastMessaage(
+              response?['message']?.toString() ?? 'Failed to add customer site',
+              Colors.red,
+            );
+            return false;
+          }
+
+          final message =
+              _quickAddMessage(response, "Customer site added successfully");
+          final newId = _extractNewId(response, 'customer_site_id').isNotEmpty
+              ? _extractNewId(response, 'customer_site_id')
+              : _extractNewId(response, 'site_id');
+
+          final sitesRes = await HttpService().getCustomerSites(customerId);
+          if (!mounted || (_selectedCustomerId?.trim() ?? '') != customerId) {
+            return true;
+          }
+
+          final updatedList = List<CustomerSiteItem>.from(sitesRes.data);
+          CustomerSiteItem? matched;
+          if (newId.isNotEmpty) {
+            try {
+              matched = updatedList.firstWhere(
+                (s) => s.id.trim() == newId.trim(),
+              );
+            } catch (_) {}
+          }
+          if (matched == null) {
+            try {
+              matched = updatedList.lastWhere(
+                (s) => s.name.trim().toLowerCase() == value.trim().toLowerCase(),
+              );
+            } catch (_) {}
+          }
+
+          setState(() {
+            _customerSites = updatedList;
+            _customerSitesError = sitesRes.error;
+            if (matched != null) {
+              _selectedCustomerSite = matched.id;
+              _selectedCustomerSiteName = matched.name;
+            }
+          });
+
+          Common.toastMessaage(message, Colors.green);
+          return true;
+        },
+      ),
+    );
+  }
+
+  Future<void> _openAddNewContactPersonPopup() async {
+    if (!_isValidCustomerId(_selectedCustomerId)) {
+      _showError('Please select a customer first');
+      return;
+    }
+    final customerId = _selectedCustomerId!.trim();
+
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _QuickAddContactPersonDialog(
+        onSubmit: (name, phone, designation) async {
+          final token = await Common.getSharedPref("token") ?? '';
+          final formData = FormData.fromMap({
+            "token": token,
+            "customer_id": customerId,
+            "customer_staff": name,
+            "phone": phone,
+            "designation": designation,
+          });
+
+          final response = await HttpService.postServiceCustomerStaff(formData);
+
+          if (!_isQuickAddSuccess(response)) {
+            Common.toastMessaage(
+              response?['message']?.toString() ??
+                  'Failed to add contact person',
+              Colors.red,
+            );
+            return false;
+          }
+
+          final message =
+              _quickAddMessage(response, "Contact person added successfully");
+          final newId = _extractNewId(response, 'customer_staff_id').isNotEmpty
+              ? _extractNewId(response, 'customer_staff_id')
+              : _extractNewId(response, 'staff_id');
+
+          final staffRes = await HttpService().getCustomerStaff(customerId);
+          if (!mounted || (_selectedCustomerId?.trim() ?? '') != customerId) {
+            return true;
+          }
+
+          final updatedList = List<CustomerStaffItem>.from(staffRes.data);
+          CustomerStaffItem? matched;
+          if (newId.isNotEmpty) {
+            try {
+              matched = updatedList.firstWhere(
+                (s) => s.id.trim() == newId.trim(),
+              );
+            } catch (_) {}
+          }
+          if (matched == null) {
+            try {
+              matched = updatedList.lastWhere(
+                (s) => s.name.trim().toLowerCase() == name.trim().toLowerCase(),
+              );
+            } catch (_) {}
+          }
+
+          setState(() {
+            _customerStaff = updatedList;
+            _customerStaffError = staffRes.error;
+            if (matched != null) {
+              _selectedContactPerson = matched.id;
+              _selectedContactPersonName = matched.name;
+            }
+          });
+
+          Common.toastMessaage(message, Colors.green);
+          return true;
+        },
+      ),
+    );
   }
 
   Future<void> _openAddNewCustomerTypePopup() async {
@@ -1116,14 +1509,13 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     if (_selectedServiceMan == null || _selectedServiceMan!.trim().isEmpty) {
       firstErrorMessage ??= 'Please select Assigned Staff';
     }
-
-    // Check collapsible (Show more) mandatory fields
     if (_isMandatory("7") &&
         (_selectedCustomerType == null ||
             _selectedCustomerType!.trim().isEmpty)) {
-      showMoreHasError = true;
       firstErrorMessage ??= 'Please select Customer Type';
     }
+
+    // Check collapsible (Show more) mandatory fields
     if (_isMandatory("8") && _emailController.text.trim().isEmpty) {
       showMoreHasError = true;
       firstErrorMessage ??= 'Please enter Email';
@@ -1132,8 +1524,7 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
       showMoreHasError = true;
       firstErrorMessage ??= 'Please enter Address';
     }
-    if (_isMandatory("10") &&
-        _remarksCustomerController.text.trim().isEmpty) {
+    if (_isMandatory("10") && _remarksCustomerController.text.trim().isEmpty) {
       showMoreHasError = true;
       firstErrorMessage ??= 'Please enter Remarks About Customer';
     }
@@ -1240,6 +1631,10 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
       if (effectiveBranchId != null && effectiveBranchId.isNotEmpty)
         "branch_id": effectiveBranchId,
       "customer_id": _selectedCustomerId,
+      "customer_site_id": _selectedCustomerSite ?? "",
+      "customer_staff_id": _selectedContactPerson ?? "",
+      "customer_site": _selectedCustomerSite ?? "",
+      "contact_person": _selectedContactPerson ?? "",
       "customer_type": _selectedCustomerType,
       "priority": _selectedPriority,
       "phone": _phoneController.text,
@@ -1473,6 +1868,58 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           ],
         ),
         const SizedBox(height: 14),
+        // Customer site picker + add button
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildSelectField(
+                label: 'Customer Site',
+                icon: Icons.location_city_outlined,
+                valueText: _selectedCustomerSiteName,
+                placeholder: !_isValidCustomerId(_selectedCustomerId)
+                    ? 'Select customer first'
+                    : (_isLoadingCustomerSites
+                        ? 'Loading customer sites...'
+                        : (_customerSites.isEmpty
+                            ? 'No customer sites available'
+                            : 'Tap to select customer site')),
+                errorText: _customerSitesError,
+                isLoading: _isLoadingCustomerSites,
+                onTap: _showCustomerSitePicker,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _addButton(_openAddNewCustomerSitePopup),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Contact person picker + add button
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildSelectField(
+                label: 'Contact Person',
+                icon: Icons.contact_phone_outlined,
+                valueText: _selectedContactPersonName,
+                placeholder: !_isValidCustomerId(_selectedCustomerId)
+                    ? 'Select customer first'
+                    : (_isLoadingCustomerStaff
+                        ? 'Loading contact persons...'
+                        : (_customerStaff.isEmpty
+                            ? 'No contact persons available'
+                            : 'Tap to select contact person')),
+                errorText: _customerStaffError,
+                isLoading: _isLoadingCustomerStaff,
+                onTap: _showContactPersonPicker,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _addButton(_openAddNewContactPersonPopup),
+          ],
+        ),
+        const SizedBox(height: 14),
         _buildTextField(
           _phoneController,
           "Mobile Number",
@@ -1514,9 +1961,8 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           icon: Icons.sell_outlined,
           isRequired: _isMandatory("4"),
           validator: _isMandatory("4")
-              ? (v) => (v == null || v.trim().isEmpty)
-                  ? 'Please enter Brand'
-                  : null
+              ? (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Please enter Brand' : null
               : null,
         ),
         _buildDropdown(
@@ -1528,9 +1974,8 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           (val) => setState(() => _selectedProduct = val),
           icon: Icons.devices_other_outlined,
           isRequired: true,
-          validator: (v) => (v == null || v.trim().isEmpty)
-              ? 'Please select Product'
-              : null,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Please select Product' : null,
         ),
         _buildDropdown(
           "Issue Type",
@@ -1567,9 +2012,25 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           (val) => setState(() => _selectedServiceMan = val),
           icon: Icons.engineering_outlined,
           isRequired: true,
-          isLast: true,
           validator: (v) => (v == null || v.trim().isEmpty)
               ? 'Please select Assigned Staff'
+              : null,
+        ),
+        _buildDropdown(
+          "Customer Type",
+          _selectedCustomerType,
+          custTypeModel!.data
+              .map((e) => {"id": e.customerTypeId, "name": e.customerType})
+              .toList(),
+          (val) => setState(() => _selectedCustomerType = val),
+          icon: Icons.groups_outlined,
+          onAddPressed: _openAddNewCustomerTypePopup,
+          isLast: true,
+          isRequired: _isMandatory("7"),
+          validator: _isMandatory("7")
+              ? (v) => (v == null || v.trim().isEmpty)
+                  ? 'Please select Customer Type'
+                  : null
               : null,
         ),
       ],
@@ -1626,22 +2087,6 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           title: 'Customer Info',
           icon: Icons.badge_outlined,
           children: [
-            _buildDropdown(
-              "Customer Type",
-              _selectedCustomerType,
-              custTypeModel!.data
-                  .map((e) => {"id": e.customerTypeId, "name": e.customerType})
-                  .toList(),
-              (val) => setState(() => _selectedCustomerType = val),
-              icon: Icons.groups_outlined,
-              onAddPressed: _openAddNewCustomerTypePopup,
-              isRequired: _isMandatory("7"),
-              validator: _isMandatory("7")
-                  ? (v) => (v == null || v.trim().isEmpty)
-                      ? 'Please select Customer Type'
-                      : null
-                  : null,
-            ),
             _buildTextField(
               _emailController,
               "Email",
@@ -1822,7 +2267,8 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
               icon: Icons.photo_library_outlined,
               files: _productImages,
               onPick: () => _pickImages(isProduct: true),
-              onRemove: (index) => setState(() => _productImages.removeAt(index)),
+              onRemove: (index) =>
+                  setState(() => _productImages.removeAt(index)),
               isRequired: _isMandatory("22"),
             ),
             const SizedBox(height: 14),
@@ -1831,7 +2277,8 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
               icon: Icons.verified_outlined,
               files: _warrantyImages,
               onPick: () => _pickImages(isProduct: false),
-              onRemove: (index) => setState(() => _warrantyImages.removeAt(index)),
+              onRemove: (index) =>
+                  setState(() => _warrantyImages.removeAt(index)),
               isRequired: _isMandatory("23"),
             ),
           ],
@@ -2077,6 +2524,7 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
     required VoidCallback onTap,
     String? errorText,
     bool isRequired = false,
+    bool isLoading = false,
   }) {
     final bool hasValue = valueText != null && valueText.isNotEmpty;
     return InkWell(
@@ -2091,8 +2539,17 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           alwaysFloat: true,
           isRequired: isRequired,
         ).copyWith(
-          suffixIcon:
-              const Icon(Icons.keyboard_arrow_down_rounded, color: _textMuted),
+          suffixIcon: isLoading
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : const Icon(Icons.keyboard_arrow_down_rounded,
+                  color: _textMuted),
         ),
         isEmpty: !hasValue,
         child: Text(
@@ -2201,11 +2658,13 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
             children: [
               Text(
                 'Upload ${isProduct ? "Product" : "Warranty"} Images',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: _primary),
+                leading:
+                    const Icon(Icons.photo_library_outlined, color: _primary),
                 title: const Text('Choose Multiple from Gallery'),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -2443,8 +2902,8 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
                             BoxShadow(color: Colors.black26, blurRadius: 3),
                           ],
                         ),
-                        child:
-                            const Icon(Icons.close, size: 14, color: Colors.white),
+                        child: const Icon(Icons.close,
+                            size: 14, color: Colors.white),
                       ),
                     ),
                   ),
@@ -2454,6 +2913,299 @@ class _CreateNewJobPageState extends State<CreateNewJobPage> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _QuickAddContactPersonDialog extends StatefulWidget {
+  final Future<bool> Function(
+    String name,
+    String phone,
+    String designation,
+  ) onSubmit;
+
+  const _QuickAddContactPersonDialog({
+    required this.onSubmit,
+  });
+
+  @override
+  State<_QuickAddContactPersonDialog> createState() =>
+      _QuickAddContactPersonDialogState();
+}
+
+class _QuickAddContactPersonDialogState
+    extends State<_QuickAddContactPersonDialog> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _designationController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _designationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      Common.toastMessaage('Please enter Contact Person Name', Colors.red);
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final success = await widget.onSubmit(
+        name,
+        _phoneController.text.trim(),
+        _designationController.text.trim(),
+      );
+      if (mounted) {
+        if (success) {
+          Navigator.pop(context, true);
+        } else {
+          setState(() => _isSubmitting = false);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        Common.toastMessaage('An error occurred: $e', Colors.red);
+      }
+    }
+  }
+
+  InputDecoration _fieldDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        fontSize: 14,
+        color: Color(0xFF94A3B8),
+      ),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 12,
+      ),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: Color(0xFF2a86c9), width: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildLabel(String label, {bool required = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: RichText(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF334155),
+          ),
+          children: required
+              ? const [
+                  TextSpan(
+                    text: ' *',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ]
+              : const [],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: 620,
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDEF0F8),
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFCBD5E1), width: 0.5),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Add Contact Person",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    InkWell(
+                      onTap:
+                          _isSubmitting ? null : () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4.0),
+                        child: Icon(
+                          Icons.close,
+                          color: Color(0xFF64748B),
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Body
+              Flexible(
+                child: SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildLabel("Contact Person Name", required: true),
+                      TextFormField(
+                        controller: _nameController,
+                        autofocus: true,
+                        textInputAction: TextInputAction.next,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF1E293B),
+                        ),
+                        decoration:
+                            _fieldDecoration("Enter contact person name"),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildLabel("Phone Number"),
+                      TextFormField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF1E293B),
+                        ),
+                        decoration: _fieldDecoration("Enter phone number"),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildLabel("Designation"),
+                      TextFormField(
+                        controller: _designationController,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _handleSubmit(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF1E293B),
+                        ),
+                        decoration: _fieldDecoration("Enter designation"),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Footer
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF8FAFC),
+                  border: Border(
+                    top: BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed:
+                          _isSubmitting ? null : () => Navigator.pop(context),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: _isSubmitting ? null : _handleSubmit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2a86c9),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              "Submit",
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

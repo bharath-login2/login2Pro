@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:login2/models/lead_management/addLeadCommonDataModel.dart';
 import 'package:login2/models/serviceman/customerModel.dart';
+import 'package:login2/models/serviceman/customerSiteStaffModel.dart';
 import 'package:login2/models/serviceman/customerTypeModel.dart';
 import 'package:login2/models/serviceman/receivedThroughModel.dart';
 import 'package:login2/models/serviceman/staffModel.dart';
@@ -82,6 +83,16 @@ class _EditWorkPageState extends State<EditWorkPage> {
   String? _selectedBranchId;
   bool _hasInvoice = false;
   String? _selectedCustomerId;
+  String? _selectedCustomerSite;
+  String? _selectedCustomerSiteName;
+  String? _selectedContactPerson;
+  String? _selectedContactPersonName;
+  List<CustomerSiteItem> _customerSites = [];
+  List<CustomerStaffItem> _customerStaff = [];
+  bool _isLoadingCustomerSites = false;
+  bool _isLoadingCustomerStaff = false;
+  String? _customerSitesError;
+  String? _customerStaffError;
   String? _selectedCustomerType;
   String? _selectedPriority;
   String? _selectedProduct;
@@ -262,6 +273,16 @@ class _EditWorkPageState extends State<EditWorkPage> {
     setState(() {
       _selectedBranchId = branchId;
       _selectedCustomerId = null;
+      _selectedCustomerSite = null;
+      _selectedCustomerSiteName = null;
+      _selectedContactPerson = null;
+      _selectedContactPersonName = null;
+      _customerSites = [];
+      _customerStaff = [];
+      _isLoadingCustomerSites = false;
+      _isLoadingCustomerStaff = false;
+      _customerSitesError = null;
+      _customerStaffError = null;
       _selectedServiceMan = null;
       _customerError = false;
       _phoneController.clear();
@@ -470,7 +491,15 @@ class _EditWorkPageState extends State<EditWorkPage> {
       receivedOne = await HttpService().getReceivedThrough() ??
           ReceivedThroughModel(status: "true", data: []);
       _fillExistingData();
-      await mandatoryFuture;
+      if (_isValidCustomerId(_selectedCustomerId)) {
+        await Future.wait([
+          mandatoryFuture,
+          _loadCustomerSitesAndStaff(_selectedCustomerId!,
+              preserveSelection: true),
+        ]);
+      } else {
+        await mandatoryFuture;
+      }
     } catch (e) {
       _errorMessage = 'Failed to load data: $e';
     }
@@ -516,6 +545,24 @@ class _EditWorkPageState extends State<EditWorkPage> {
       }
     }
     _selectedCustomerId = resolvedCustomerId;
+    final rawSiteId = data.customerSite.trim();
+    _selectedCustomerSite = (rawSiteId.isNotEmpty &&
+            rawSiteId != '0' &&
+            rawSiteId.toLowerCase() != 'null')
+        ? rawSiteId
+        : null;
+    _selectedCustomerSiteName = data.customerSiteName.trim().isNotEmpty
+        ? data.customerSiteName.trim()
+        : null;
+    final rawStaffId = data.contactPerson.trim();
+    _selectedContactPerson = (rawStaffId.isNotEmpty &&
+            rawStaffId != '0' &&
+            rawStaffId.toLowerCase() != 'null')
+        ? rawStaffId
+        : null;
+    _selectedContactPersonName = data.contactPersonName.trim().isNotEmpty
+        ? data.contactPersonName.trim()
+        : null;
     _selectedCustomerType = data.customerType;
     _selectedPriority = data.priority;
     _selectedProduct = data.workType;
@@ -747,11 +794,291 @@ class _EditWorkPageState extends State<EditWorkPage> {
       setState(() {
         _customerError = false;
         _selectedCustomerId = selected.id;
+        _selectedCustomerSite = null;
+        _selectedCustomerSiteName = null;
+        _selectedContactPerson = null;
+        _selectedContactPersonName = null;
+        _customerSites = [];
+        _customerStaff = [];
+        _customerSitesError = null;
+        _customerStaffError = null;
         _phoneController.text = selected.contactNo;
         _addressController.text = selected.address;
         _emailController.text = selected.emailId;
       });
+      if (_isValidCustomerId(selected.id)) {
+        _loadCustomerSitesAndStaff(selected.id, preserveSelection: false);
+      }
     }
+  }
+
+  bool _isValidCustomerId(String? customerId) {
+    final trimmed = customerId?.trim() ?? '';
+    return trimmed.isNotEmpty &&
+        trimmed != '0' &&
+        trimmed.toLowerCase() != 'null';
+  }
+
+  Future<void> _loadCustomerSitesAndStaff(
+    String customerId, {
+    bool preserveSelection = false,
+  }) async {
+    final targetId = customerId.trim();
+    if (!_isValidCustomerId(targetId)) return;
+
+    setState(() {
+      _isLoadingCustomerSites = true;
+      _isLoadingCustomerStaff = true;
+      _customerSitesError = null;
+      _customerStaffError = null;
+    });
+
+    final results = await Future.wait([
+      HttpService().getCustomerSites(targetId),
+      HttpService().getCustomerStaff(targetId),
+    ]);
+
+    if (!mounted || (_selectedCustomerId?.trim() ?? '') != targetId) return;
+
+    final sitesRes = results[0] as CustomerSitesResponse;
+    final staffRes = results[1] as CustomerStaffResponse;
+
+    String? resolvedSite = preserveSelection ? _selectedCustomerSite : null;
+    String? resolvedSiteName =
+        preserveSelection ? _selectedCustomerSiteName : null;
+    if (preserveSelection &&
+        resolvedSite != null &&
+        resolvedSite.trim().isNotEmpty) {
+      final target = resolvedSite.trim().toLowerCase();
+      CustomerSiteItem? matchedSite;
+      for (final s in sitesRes.data) {
+        if (s.id.trim().toLowerCase() == target ||
+            s.name.trim().toLowerCase() == target) {
+          matchedSite = s;
+          break;
+        }
+      }
+      if (matchedSite != null) {
+        resolvedSite = matchedSite.id;
+        resolvedSiteName = matchedSite.name;
+      } else {
+        resolvedSiteName ??= resolvedSite;
+      }
+    }
+
+    String? resolvedContact =
+        preserveSelection ? _selectedContactPerson : null;
+    String? resolvedContactName =
+        preserveSelection ? _selectedContactPersonName : null;
+    if (preserveSelection &&
+        resolvedContact != null &&
+        resolvedContact.trim().isNotEmpty) {
+      final target = resolvedContact.trim().toLowerCase();
+      CustomerStaffItem? matchedContact;
+      for (final p in staffRes.data) {
+        if (p.id.trim().toLowerCase() == target ||
+            p.name.trim().toLowerCase() == target) {
+          matchedContact = p;
+          break;
+        }
+      }
+      if (matchedContact != null) {
+        resolvedContact = matchedContact.id;
+        resolvedContactName = matchedContact.name;
+      } else {
+        resolvedContactName ??= resolvedContact;
+      }
+    }
+
+    setState(() {
+      _customerSites = sitesRes.data;
+      _customerStaff = staffRes.data;
+      _customerSitesError = sitesRes.error;
+      _customerStaffError = staffRes.error;
+      _selectedCustomerSite = resolvedSite;
+      _selectedCustomerSiteName = resolvedSiteName;
+      _selectedContactPerson = resolvedContact;
+      _selectedContactPersonName = resolvedContactName;
+      _isLoadingCustomerSites = false;
+      _isLoadingCustomerStaff = false;
+    });
+  }
+
+  Future<void> _showSearchablePicker<T>({
+    required String title,
+    required String searchHint,
+    required List<T> items,
+    required String Function(T) getTitle,
+    String Function(T)? getSubtitle,
+    required bool isLoading,
+    required String? errorText,
+    required String emptyText,
+    required VoidCallback onRetry,
+    required ValueChanged<T> onSelected,
+  }) async {
+    if (!_isValidCustomerId(_selectedCustomerId)) {
+      _showError('Please select a customer first');
+      return;
+    }
+
+    final T? picked = await showDialog<T>(
+      context: context,
+      builder: (context) {
+        List<T> filteredList = List<T>.from(items);
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(title,
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  decoration:
+                      _decoration(searchHint, icon: Icons.search_rounded),
+                  onChanged: (value) {
+                    final query = value.trim().toLowerCase();
+                    setDialogState(() {
+                      filteredList = items.where((item) {
+                        final t = getTitle(item).toLowerCase();
+                        final s = (getSubtitle?.call(item) ?? '').toLowerCase();
+                        return t.contains(query) || s.contains(query);
+                      }).toList();
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 300,
+                  width: double.maxFinite,
+                  child: isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : errorText != null && items.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(errorText,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          color: Colors.redAccent)),
+                                  const SizedBox(height: 12),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).pop();
+                                      onRetry();
+                                    },
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : filteredList.isEmpty
+                              ? Center(
+                                  child: Text(emptyText,
+                                      style:
+                                          const TextStyle(color: _textMuted)),
+                                )
+                              : ListView.separated(
+                                  itemCount: filteredList.length,
+                                  separatorBuilder: (_, __) =>
+                                      const Divider(height: 1, color: _border),
+                                  itemBuilder: (context, index) {
+                                    final item = filteredList[index];
+                                    final itemTitle = getTitle(item);
+                                    final itemSub =
+                                        getSubtitle?.call(item) ?? '';
+                                    return ListTile(
+                                      dense: true,
+                                      leading: CircleAvatar(
+                                        radius: 16,
+                                        backgroundColor:
+                                            _primary.withOpacity(0.12),
+                                        child: Text(
+                                          itemTitle.isNotEmpty
+                                              ? itemTitle[0].toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                              color: _primary,
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                      title: Text(itemTitle),
+                                      subtitle: itemSub.isNotEmpty
+                                          ? Text(itemSub)
+                                          : null,
+                                      onTap: () =>
+                                          Navigator.of(context).pop(item),
+                                    );
+                                  },
+                                ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (picked != null) {
+      onSelected(picked);
+    }
+  }
+
+  Future<void> _showCustomerSitePicker() async {
+    await _showSearchablePicker<CustomerSiteItem>(
+      title: 'Select Customer Site',
+      searchHint: 'Search site',
+      items: _customerSites,
+      getTitle: (s) => s.name,
+      getSubtitle: (s) => s.address,
+      isLoading: _isLoadingCustomerSites,
+      errorText: _customerSitesError,
+      emptyText: 'No customer sites found',
+      onRetry: () {
+        if (_isValidCustomerId(_selectedCustomerId)) {
+          _loadCustomerSitesAndStaff(_selectedCustomerId!,
+              preserveSelection: false);
+        }
+      },
+      onSelected: (site) {
+        setState(() {
+          _selectedCustomerSite = site.id;
+          _selectedCustomerSiteName = site.name;
+        });
+      },
+    );
+  }
+
+  Future<void> _showContactPersonPicker() async {
+    await _showSearchablePicker<CustomerStaffItem>(
+      title: 'Select Customer Staff',
+      searchHint: 'Search customer staff',
+      items: _customerStaff,
+      getTitle: (s) => s.name,
+      getSubtitle: (s) => [
+        if (s.designation.isNotEmpty) s.designation,
+        if (s.phone.isNotEmpty) s.phone,
+      ].join(' • '),
+      isLoading: _isLoadingCustomerStaff,
+      errorText: _customerStaffError,
+      emptyText: 'No customer staff found',
+      onRetry: () {
+        if (_isValidCustomerId(_selectedCustomerId)) {
+          _loadCustomerSitesAndStaff(_selectedCustomerId!,
+              preserveSelection: false);
+        }
+      },
+      onSelected: (person) {
+        setState(() {
+          _selectedContactPerson = person.id;
+          _selectedContactPersonName = person.name;
+        });
+      },
+    );
   }
 
   // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Accessories picker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -935,14 +1262,13 @@ class _EditWorkPageState extends State<EditWorkPage> {
     if (_selectedServiceMan == null || _selectedServiceMan!.trim().isEmpty) {
       firstErrorMessage ??= 'Please select Assigned Staff';
     }
-
-    // Check collapsible (Show more) mandatory fields
     if (_isMandatory("7") &&
         (_selectedCustomerType == null ||
             _selectedCustomerType!.trim().isEmpty)) {
-      showMoreHasError = true;
       firstErrorMessage ??= 'Please select Customer Type';
     }
+
+    // Check collapsible (Show more) mandatory fields
     if (_isMandatory("8") && _emailController.text.trim().isEmpty) {
       showMoreHasError = true;
       firstErrorMessage ??= 'Please enter Email';
@@ -1067,6 +1393,18 @@ class _EditWorkPageState extends State<EditWorkPage> {
           "editbranch_id": _selectedBranchId!.trim(),
         },
         "editcustomername": _selectedCustomerId,
+        if (_selectedCustomerSite != null &&
+            _selectedCustomerSite!.isNotEmpty) ...{
+          "customer_site_id": _selectedCustomerSite,
+          "customer_site": _selectedCustomerSite,
+          "editcustomer_site": _selectedCustomerSite,
+        },
+        if (_selectedContactPerson != null &&
+            _selectedContactPerson!.isNotEmpty) ...{
+          "customer_staff_id": _selectedContactPerson,
+          "contact_person": _selectedContactPerson,
+          "editcontact_person": _selectedContactPerson,
+        },
         "editcustomer_type": _selectedCustomerType,
         "editpriority": _selectedPriority ?? "Normal",
         "editphone": _phoneController.text,
@@ -1395,6 +1733,38 @@ class _EditWorkPageState extends State<EditWorkPage> {
           readOnly: _hasInvoice,
         ),
         const SizedBox(height: 14),
+        _buildSelectField(
+          label: 'Customer Site',
+          icon: Icons.location_city_outlined,
+          valueText: _selectedCustomerSiteName,
+          placeholder: !_isValidCustomerId(_selectedCustomerId)
+              ? 'Select customer first'
+              : (_isLoadingCustomerSites
+                  ? 'Loading customer sites...'
+                  : (_customerSites.isEmpty
+                      ? 'No customer sites available'
+                      : 'Tap to select customer site')),
+          errorText: _customerSitesError,
+          isLoading: _isLoadingCustomerSites,
+          onTap: _showCustomerSitePicker,
+        ),
+        const SizedBox(height: 14),
+        _buildSelectField(
+          label: 'Customer Staff',
+          icon: Icons.contact_phone_outlined,
+          valueText: _selectedContactPersonName,
+          placeholder: !_isValidCustomerId(_selectedCustomerId)
+              ? 'Select customer first'
+              : (_isLoadingCustomerStaff
+                  ? 'Loading customer staff...'
+                  : (_customerStaff.isEmpty
+                      ? 'No customer staff available'
+                      : 'Tap to select customer staff')),
+          errorText: _customerStaffError,
+          isLoading: _isLoadingCustomerStaff,
+          onTap: _showContactPersonPicker,
+        ),
+        const SizedBox(height: 14),
         _buildTextField(
           _phoneController,
           "Mobile Number",
@@ -1479,7 +1849,23 @@ class _EditWorkPageState extends State<EditWorkPage> {
                   : null
               : null,
         ),
-        _buildServiceManDropdown(isRequired: true, isLast: true),
+        _buildServiceManDropdown(isRequired: true),
+        _buildDropdown(
+          "Customer Type",
+          _selectedCustomerType,
+          custTypeModel!.data
+              .map((e) => {"id": e.customerTypeId, "name": e.customerType})
+              .toList(),
+          (val) => setState(() => _selectedCustomerType = val),
+          icon: Icons.groups_outlined,
+          isLast: true,
+          isRequired: _isMandatory("7"),
+          validator: _isMandatory("7")
+              ? (v) => (v == null || v.trim().isEmpty)
+                  ? 'Please select Customer Type'
+                  : null
+              : null,
+        ),
       ],
     );
   }
@@ -1534,21 +1920,6 @@ class _EditWorkPageState extends State<EditWorkPage> {
           title: 'Customer Info',
           icon: Icons.badge_outlined,
           children: [
-            _buildDropdown(
-              "Customer Type",
-              _selectedCustomerType,
-              custTypeModel!.data
-                  .map((e) => {"id": e.customerTypeId, "name": e.customerType})
-                  .toList(),
-              (val) => setState(() => _selectedCustomerType = val),
-              icon: Icons.groups_outlined,
-              isRequired: _isMandatory("7"),
-              validator: _isMandatory("7")
-                  ? (v) => (v == null || v.trim().isEmpty)
-                      ? 'Please select Customer Type'
-                      : null
-                  : null,
-            ),
             _buildTextField(
               _emailController,
               "Email",
@@ -2024,6 +2395,7 @@ class _EditWorkPageState extends State<EditWorkPage> {
     String? errorText,
     bool isRequired = false,
     bool readOnly = false,
+    bool isLoading = false,
   }) {
     final bool hasValue = valueText != null && valueText.isNotEmpty;
     return InkWell(
@@ -2038,11 +2410,22 @@ class _EditWorkPageState extends State<EditWorkPage> {
           alwaysFloat: true,
           isRequired: isRequired,
         ).copyWith(
-          suffixIcon: Icon(
-            readOnly ? Icons.lock_outline_rounded : Icons.keyboard_arrow_down_rounded,
-            color: _textMuted,
-            size: readOnly ? 18 : 24,
-          ),
+          suffixIcon: isLoading
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : Icon(
+                  readOnly
+                      ? Icons.lock_outline_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: _textMuted,
+                  size: readOnly ? 18 : 24,
+                ),
         ),
         isEmpty: !hasValue,
         child: Text(

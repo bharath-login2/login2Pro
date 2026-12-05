@@ -9,6 +9,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:login2/models/backgroundModel.dart';
+import 'package:login2/models/serviceman/customerSiteStaffModel.dart';
 import 'package:login2/models/clients/addInvoiceGstModel.dart';
 import 'package:login2/models/clients/deleteMainClientModel.dart';
 import 'package:login2/models/clients/editInvoiceDetailsModelGST.dart';
@@ -3600,6 +3601,60 @@ class HttpService {
       return {"status": true, "data": result.data};
     } catch (e) {
       log("post_quick_received_tru error: $e");
+      return null;
+    }
+  }
+
+  static Future<Map<String, dynamic>?> postServiceCustomerSite(
+      dynamic body) async {
+    try {
+      var result = await _dio.post(
+        "${await Config.getUrl()}postServicecustomerSite",
+        data: body,
+      );
+      if (result.data is Map<String, dynamic>) {
+        return result.data;
+      } else if (result.data is Map) {
+        return Map<String, dynamic>.from(result.data as Map);
+      } else if (result.data is String) {
+        try {
+          final decoded = jsonDecode(result.data);
+          if (decoded is Map) return Map<String, dynamic>.from(decoded);
+          return {"status": true, "message": result.data};
+        } catch (_) {
+          return {"status": true, "message": result.data};
+        }
+      }
+      return {"status": true, "data": result.data};
+    } catch (e) {
+      log("postServicecustomerSite error: $e");
+      return null;
+    }
+  }
+
+  static Future<Map<String, dynamic>?> postServiceCustomerStaff(
+      dynamic body) async {
+    try {
+      var result = await _dio.post(
+        "${await Config.getUrl()}postServicecustomerstaff",
+        data: body,
+      );
+      if (result.data is Map<String, dynamic>) {
+        return result.data;
+      } else if (result.data is Map) {
+        return Map<String, dynamic>.from(result.data as Map);
+      } else if (result.data is String) {
+        try {
+          final decoded = jsonDecode(result.data);
+          if (decoded is Map) return Map<String, dynamic>.from(decoded);
+          return {"status": true, "message": result.data};
+        } catch (_) {
+          return {"status": true, "message": result.data};
+        }
+      }
+      return {"status": true, "data": result.data};
+    } catch (e) {
+      log("postServicecustomerstaff error: $e");
       return null;
     }
   }
@@ -12236,6 +12291,76 @@ class HttpService {
       log("getCustomerList error: $e");
     }
     return null;
+  }
+
+  Future<CustomerSitesResponse> getCustomerSites(String customerId) async {
+    final trimmedId = customerId.trim();
+    if (trimmedId.isEmpty ||
+        trimmedId == '0' ||
+        trimmedId.toLowerCase() == 'null') {
+      return const CustomerSitesResponse(status: false, data: []);
+    }
+    try {
+      final token = await Common.getSharedPref("token");
+      final formData = FormData.fromMap({
+        "token": token ?? "",
+        "customer_id": trimmedId,
+      });
+      final result = await _dio.post(
+        "${await Config.getUrl()}getCustomerSites",
+        data: formData,
+      );
+      if (result.statusCode == 200 && result.data != null) {
+        return CustomerSitesResponse.fromDynamic(result.data);
+      }
+      return CustomerSitesResponse(
+        status: false,
+        data: const [],
+        error: "Failed to load customer sites (${result.statusCode})",
+      );
+    } catch (e) {
+      log("getCustomerSites error: $e");
+      return const CustomerSitesResponse(
+        status: false,
+        data: [],
+        error: "Failed to load customer sites",
+      );
+    }
+  }
+
+  Future<CustomerStaffResponse> getCustomerStaff(String customerId) async {
+    final trimmedId = customerId.trim();
+    if (trimmedId.isEmpty ||
+        trimmedId == '0' ||
+        trimmedId.toLowerCase() == 'null') {
+      return const CustomerStaffResponse(status: false, data: []);
+    }
+    try {
+      final token = await Common.getSharedPref("token");
+      final formData = FormData.fromMap({
+        "token": token ?? "",
+        "customer_id": trimmedId,
+      });
+      final result = await _dio.post(
+        "${await Config.getUrl()}getCustomerStaff",
+        data: formData,
+      );
+      if (result.statusCode == 200 && result.data != null) {
+        return CustomerStaffResponse.fromDynamic(result.data);
+      }
+      return CustomerStaffResponse(
+        status: false,
+        data: const [],
+        error: "Failed to load contact persons (${result.statusCode})",
+      );
+    } catch (e) {
+      log("getCustomerStaff error: $e");
+      return const CustomerStaffResponse(
+        status: false,
+        data: [],
+        error: "Failed to load contact persons",
+      );
+    }
   }
 
   Future<CustomerTypeModel?> getCustomerType() async {

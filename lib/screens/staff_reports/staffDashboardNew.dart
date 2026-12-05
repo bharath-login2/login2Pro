@@ -69,6 +69,7 @@ class _StaffReportDashboardNewState extends State<StaffReportDashboardNew>
   String deleteLeadPermission = '';
   String viewLeadPermission = '';
   String updateLeadPermission = '';
+  String startAndStopWorkPermission = '';
   bool updateLeadPermission1 = false;
   bool deleteLeadPermission1 = false;
   bool cloudCallPermission1 = false;
@@ -131,6 +132,8 @@ class _StaffReportDashboardNewState extends State<StaffReportDashboardNew>
     cloudCallPermission = await Common.getSharedPref("cloudCallPermission");
     updateLeadPermission = await Common.getSharedPref("updateLeadPermission");
     deleteLeadPermission = await Common.getSharedPref("deleteLeadPermission");
+    startAndStopWorkPermission =
+        await Common.getSharedPref("startAndStopWorkPermission");
     updateLeadPermission1 = updateLeadPermission == 'true';
     deleteLeadPermission1 = deleteLeadPermission == 'true';
     cloudCallPermission1 = cloudCallPermission == 'true';
@@ -1069,50 +1072,52 @@ class _StaffReportDashboardNewState extends State<StaffReportDashboardNew>
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const TimelinePage(),
-                        settings: RouteSettings(
-                          arguments: {
-                            "staffId": staffDetails!.data.userData.userId
-                          },
+          if (startAndStopWorkPermission == 'true') ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const TimelinePage(),
+                          settings: RouteSettings(
+                            arguments: {
+                              "staffId": staffDetails!.data.userData.userId
+                            },
+                          ),
                         ),
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      backgroundColor: const Color(0xFF4facfe).withOpacity(0.1),
+                      foregroundColor: const Color(0xFF4facfe),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    );
-                  },
-                  style: TextButton.styleFrom(
-                    backgroundColor: const Color(0xFF4facfe).withOpacity(0.1),
-                    foregroundColor: const Color(0xFF4facfe),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.timeline, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          "View Call Timeline",
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.timeline, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        "View Call Timeline",
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
