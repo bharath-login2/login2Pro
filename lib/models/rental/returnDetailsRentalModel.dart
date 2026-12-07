@@ -143,6 +143,7 @@ class ReturnItem {
   final String productName;
   final int qty;
   final String unitPrice;
+  final double purchasePrice;
   final int returnedQty;
   final int qtyRemaining;
 
@@ -152,19 +153,37 @@ class ReturnItem {
     required this.productName,
     required this.qty,
     required this.unitPrice,
+    this.purchasePrice = 0.0,
     required this.returnedQty,
     required this.qtyRemaining,
   });
+
+  static int _parseInt(dynamic val) {
+    if (val == null) return 0;
+    if (val is int) return val;
+    if (val is num) return val.toInt();
+    final s = val.toString().trim();
+    return int.tryParse(s) ?? double.tryParse(s)?.toInt() ?? 0;
+  }
+
+  static double _parseDouble(dynamic val) {
+    if (val == null) return 0.0;
+    if (val is num) return val.toDouble();
+    final s = val.toString().trim();
+    if (s.isEmpty || s.toLowerCase() == 'null') return 0.0;
+    return double.tryParse(s) ?? 0.0;
+  }
 
   factory ReturnItem.fromJson(Map<String, dynamic> json) {
     return ReturnItem(
       id: json['id']?.toString() ?? '',
       productId: json['product_id']?.toString() ?? json['id']?.toString() ?? '',
       productName: json['product_name']?.toString() ?? '',
-      qty: (json['qty'] as num?)?.toInt() ?? int.tryParse(json['qty']?.toString() ?? '0') ?? 0,
+      qty: _parseInt(json['qty']),
       unitPrice: json['rent_price']?.toString() ?? '',
-      returnedQty: (json['returned_qty'] as num?)?.toInt() ?? int.tryParse(json['returned_qty']?.toString() ?? '0') ?? 0,
-      qtyRemaining: (json['qty_remaining'] as num?)?.toInt() ?? int.tryParse(json['qty_remaining']?.toString() ?? '0') ?? 0,
+      purchasePrice: _parseDouble(json['purchase_price']),
+      returnedQty: _parseInt(json['returned_qty']),
+      qtyRemaining: _parseInt(json['qty_remaining']),
     );
   }
 
@@ -175,6 +194,7 @@ class ReturnItem {
       'product_name': productName,
       'qty': qty,
       'rent_price': unitPrice,
+      'purchase_price': purchasePrice,
       'returned_qty': returnedQty,
       'qty_remaining': qtyRemaining,
     };

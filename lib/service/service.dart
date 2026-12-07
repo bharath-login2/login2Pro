@@ -10366,8 +10366,8 @@ class HttpService {
         }),
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Raw response data type: ${response.data.runtimeType}");
-      print("ðŸŸ¢ Raw response data: ${response.data}");
+      // print("ðŸŸ¢ Raw response data type: ${response.data.runtimeType}");
+      // print("ðŸŸ¢ Raw response data: ${response.data}");
       dynamic responseData = response.data;
       if (responseData is String) {
         responseData = jsonDecode(responseData);
@@ -10537,7 +10537,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Reject proforma response: ${response.data}");
+      // print("ðŸŸ¢ Reject proforma response: ${response.data}");
 
       if (response.statusCode == 200 && response.data['status'] == true) {
         return true;
@@ -10575,7 +10575,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Quotation list response: ${response.data}");
+      // print("ðŸŸ¢ Quotation list response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         if (response.data is Map<String, dynamic>) {
@@ -10611,7 +10611,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Delete quotation response: ${response.data}");
+      // print("ðŸŸ¢ Delete quotation response: ${response.data}");
 
       if (response.statusCode == 200) {
         if (response.data is Map && response.data['status'] == 'success') {
@@ -10636,7 +10636,7 @@ class HttpService {
         data: FormData.fromMap({"token": token}),
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Materials Response: ${response.data}");
+      // print("ðŸŸ¢ Materials Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         return MaterialListModel.fromJson(response.data);
       }
@@ -10655,7 +10655,7 @@ class HttpService {
         data: FormData.fromMap({"token": token}),
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Materials Product Response: ${response.data}");
+      // print("ðŸŸ¢ Materials Product Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         return MaterialListModel.fromJson(response.data);
       }
@@ -10681,7 +10681,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Customer List Response: ${response.data}");
+      // print("ðŸŸ¢ Customer List Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return CustomerModel.fromJson(response.data);
@@ -10712,7 +10712,7 @@ class HttpService {
         data: formData,
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Submit Quotation Response: ${response.data}");
+      // print("ðŸŸ¢ Submit Quotation Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
       } else {
@@ -10733,7 +10733,7 @@ class HttpService {
         data: FormData.fromMap({"token": token}),
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Template Response: ${response.data}");
+      // print("ðŸŸ¢ Template Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
 
@@ -10762,7 +10762,7 @@ class HttpService {
         options: Options(contentType: "multipart/form-data"),
       );
 
-      print("ðŸŸ¢ Template Details Response: ${response.data}");
+      // print("ðŸŸ¢ Template Details Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
@@ -10859,7 +10859,7 @@ class HttpService {
         data: formData,
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Quotation Edit Response: ${response.data}");
+      // print("ðŸŸ¢ Quotation Edit Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
 
@@ -10892,7 +10892,7 @@ class HttpService {
         data: formData,
         options: Options(contentType: "multipart/form-data"),
       );
-      print("ðŸŸ¢ Update Quotation Response: ${response.data}");
+      // print("ðŸŸ¢ Update Quotation Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
         if (data is Map<String, dynamic>) {
@@ -10921,7 +10921,7 @@ class HttpService {
         }),
       );
 
-      log("ðŸŸ¢ Quotation Dashboard Response: ${response.data}");
+      // log("ðŸŸ¢ Quotation Dashboard Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         final json = response.data;
@@ -10960,7 +10960,7 @@ class HttpService {
         }),
       );
 
-      log("ðŸŸ¢ Quotation Dashboard Response: ${response.data}");
+      // log("ðŸŸ¢ Quotation Dashboard Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         final json = response.data;
@@ -11015,7 +11015,7 @@ class HttpService {
         options: Options(contentType: "multipart/form-data"),
       );
 
-      print("ðŸŸ¢ Create Quotation Request Response: ${response.data}");
+      // print("ðŸŸ¢ Create Quotation Request Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11044,7 +11044,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Delete Quotation Request Response: ${response.data}");
+      // print("ðŸŸ¢ Delete Quotation Request Response: ${response.data}");
 
       if (response.statusCode == 200) {
         return DeleteQuotationRequestModel.fromJson(response.data);
@@ -11076,7 +11076,7 @@ class HttpService {
         options: Options(contentType: "multipart/form-data"),
       );
 
-      print("ðŸŸ¢ Import Quotation Response: ${response.data}");
+      // print("ðŸŸ¢ Import Quotation Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11105,7 +11105,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Get Uploaded Quotation Details Response: ${response.data}");
+      // print("ðŸŸ¢ Get Uploaded Quotation Details Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return UploadedQuotationModel.fromJson(response.data);
@@ -11134,7 +11134,7 @@ class HttpService {
         options: Options(contentType: "multipart/form-data"),
       );
 
-      print("ðŸŸ¢ Update Uploaded Quotation Response: ${response.data}");
+      // print("ðŸŸ¢ Update Uploaded Quotation Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11164,7 +11164,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Get Request Quotation Details Response: ${response.data}");
+      // print("ðŸŸ¢ Get Request Quotation Details Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         final result = QuoRequestDetailsResponse.fromJson(response.data);
@@ -11194,7 +11194,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Update Request Response: ${response.data}");
+      // print("ðŸŸ¢ Update Request Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11226,7 +11226,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Update Status Response: ${response.data}");
+      // print("ðŸŸ¢ Update Status Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11256,7 +11256,7 @@ class HttpService {
         data: formData,
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Update Status Response: ${response.data}");
+      // print("ðŸŸ¢ Update Status Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11290,7 +11290,7 @@ class HttpService {
           receiveTimeout: const Duration(seconds: 30),
         ),
       );
-      print("ðŸŸ¢ Get Request Quotation Details Response: ${response.data}");
+      // print("ðŸŸ¢ Get Request Quotation Details Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         try {
           final result = RequestResponseModel.fromJson(response.data);
@@ -11355,7 +11355,7 @@ class HttpService {
         ),
       );
 
-      print("ðŸŸ¢ Get Request Details Response Status: ${response.statusCode}");
+      // print("ðŸŸ¢ Get Request Details Response Status: ${response.statusCode}");
       if (response.data == null) {
         print("âš ï¸ Null response data received");
         return null;
@@ -11460,7 +11460,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Get Room Dashboard Response: ${response.data}");
+      // print("ðŸŸ¢ Get Room Dashboard Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         final result = RoomDashboardResponse.fromJson(response.data);
@@ -11492,7 +11492,7 @@ class HttpService {
         }),
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Get Room List Response: ${response.data}");
+      // print("ðŸŸ¢ Get Room List Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final result = RoomListResponse.fromJson(response.data);
         if (result.status == true) {
@@ -11532,7 +11532,7 @@ class HttpService {
         options: Options(contentType: 'multipart/form-data'),
       );
 
-      print("ðŸŸ¢ Send Quotation Response: ${response.data}");
+      // print("ðŸŸ¢ Send Quotation Response: ${response.data}");
 
       if (response.statusCode == 200 && response.data != null) {
         return response.data;
@@ -11555,7 +11555,7 @@ class HttpService {
         }),
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Get Room Type Response: ${response.data}");
+      // print("ðŸŸ¢ Get Room Type Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final Map<String, dynamic>? responseData = response.data;
         if (responseData != null) {
@@ -11594,7 +11594,7 @@ class HttpService {
         }),
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Get Room Numbers Response: ${response.data}");
+      // print("ðŸŸ¢ Get Room Numbers Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final Map<String, dynamic>? responseData = response.data;
         if (responseData != null) {
@@ -11632,7 +11632,7 @@ class HttpService {
         }),
         options: Options(contentType: 'multipart/form-data'),
       );
-      print("ðŸŸ¢ Get Room Products Response: ${response.data}");
+      // print("ðŸŸ¢ Get Room Products Response: ${response.data}");
       if (response.statusCode == 200 && response.data != null) {
         final Map<String, dynamic>? responseData = response.data;
         if (responseData != null) {
@@ -11668,12 +11668,12 @@ class HttpService {
       final token = await Common.getSharedPref('token') ?? '';
       final endpoint = isEdit ? 'updateBooking' : 'createBooking';
       final url = "${await Config.getUrl()}$endpoint";
-      print(
-          "ðŸŸ¢ ${isEdit ? 'Updating' : 'Submitting'} booking data to API...");
-      print("ðŸ“¦ Booking data payload: $bookingData");
-      print(
-          "ðŸ“ ID Proof file: ${idProofFile != null ? idProofFile.path : 'No file'}");
-      print("ðŸ”— API URL: $url");
+      // print(
+      //     "ðŸŸ¢ ${isEdit ? 'Updating' : 'Submitting'} booking data to API...");
+      // print("ðŸ“¦ Booking data payload: $bookingData");
+      // print(
+      //     "ðŸ“ ID Proof file: ${idProofFile != null ? idProofFile.path : 'No file'}");
+      // print("ðŸ”— API URL: $url");
       print("ðŸ“ Mode: ${isEdit ? 'Edit' : 'Create'}");
       final formData = FormData.fromMap({
         'token': token,
@@ -11791,8 +11791,8 @@ class HttpService {
           receiveTimeout: const Duration(seconds: 30),
         ),
       );
-      print("ðŸŸ¢ Get Booking Details Response Status: ${response.statusCode}");
-      print("ðŸŸ¢ Response Data: ${response.data}");
+      // print("ðŸŸ¢ Get Booking Details Response Status: ${response.statusCode}");
+      // print("ðŸŸ¢ Response Data: ${response.data}");
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = response.data;
         if (responseData.isEmpty) {
@@ -14396,6 +14396,54 @@ class HttpService {
     return null;
   }
 
+  static Future<Map<String, bool>> getRentalChargeSettings() async {
+    try {
+      final token = await Common.getSharedPref("token");
+      if (token == null || token.isEmpty) {
+        log("getRentalChargeSettings error: Token not found");
+        return const {
+          'auto_fill_damage_charge': false,
+          'auto_fill_missing_charge': false,
+        };
+      }
+
+      final response = await _dio.post(
+        "${await Config.getUrl()}get_rental_charge_settings",
+        data: FormData.fromMap({"token": token}),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final dynamic raw = response.data;
+        final Map<String, dynamic> parsed = raw is Map<String, dynamic>
+            ? raw
+            : (raw is String
+                ? Map<String, dynamic>.from(jsonDecode(raw) as Map)
+                : Map<String, dynamic>.from(raw as Map));
+        final dynamic dataObj = parsed['data'];
+        if (dataObj is Map) {
+          final damageVal = (dataObj['auto_fill_damage_charge'] ?? '')
+              .toString()
+              .trim()
+              .toUpperCase();
+          final missingVal = (dataObj['auto_fill_missing_charge'] ?? '')
+              .toString()
+              .trim()
+              .toUpperCase();
+          return {
+            'auto_fill_damage_charge': damageVal == 'Y',
+            'auto_fill_missing_charge': missingVal == 'Y',
+          };
+        }
+      }
+    } catch (e) {
+      log("getRentalChargeSettings error: $e");
+    }
+    return const {
+      'auto_fill_damage_charge': false,
+      'auto_fill_missing_charge': false,
+    };
+  }
+
   static Future<RentIdByCustomerReturnModel?> getRentIdsByCustomer(
     String customerId,
     String locationId,
@@ -14679,7 +14727,7 @@ class HttpService {
         return null;
       }
 
-      log("Fetching rent issue details for ID: $rentId");
+      // log("Fetching rent issue details for ID: $rentId");
       final response = await _dio.post(
         "${await Config.getUrl()}get_rent_issue_view",
         data: FormData.fromMap({
@@ -14687,7 +14735,7 @@ class HttpService {
           "rent_id": rentId,
         }),
       );
-      print('issue details for ID:$response');
+      // print('issue details for ID:$response');
       if (response.statusCode == 200) {
         final data = response.data;
         if (data == null) {

@@ -1,5 +1,6 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart';
 import 'package:login2/core/common.dart';
 import 'package:login2/models/expense/customerListModel.dart';
@@ -7,6 +8,7 @@ import 'package:login2/models/rental/rentalCustomerLocations.dart';
 import 'package:login2/models/rental/rentIdByCustomerReturnModel.dart';
 import 'package:login2/models/rental/rentalCollectedByStaffList.dart';
 import 'package:login2/models/rental/returnDetailsRentalModel.dart';
+import 'package:login2/models/rental/staffRateListModel.dart';
 import 'package:login2/service/service.dart';
 
 class AddRentalReturnPage extends StatefulWidget {
@@ -66,6 +68,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
   List<RentIssueItem> _rentalIssues = [];
   List<RentalReturnRow> _productRows = [RentalReturnRow()];
   List<RentalAddonReturnRow> _addonReturnRows = [];
+  List<StaffRate> _staffRates = [];
+  List<RentalReturnLabourRow> _labourRows = [];
+  double _labourTotal = 0.0;
   List<Staff> _customerStaff = [];
   String? _selectedRentId;
   String? _selectedStaffId;
@@ -82,6 +87,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
   double _balanceAmount = 0.0;
   bool _isLoading = false;
   bool _isSubmitting = false;
+  bool _autoFillDamageCharge = false;
+  bool _autoFillMissingCharge = false;
+  final Map<String, Map<String, String>> _savedEditItemCharges = {};
   final TextEditingController _totalPaidAmountController =
       TextEditingController(text: "0.00");
   final TextEditingController _remarksController = TextEditingController();
@@ -121,6 +129,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
       await Future.wait([
         _loadCustomers(),
         _loadGeneralStaff(),
+        _loadStaffRates(),
+        _loadRentalChargeSettings(),
       ]);
 
       if (widget.returnId != null) {
@@ -157,6 +167,17 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
         _rentReturnIdController.text = data.returnNo;
         _grandTotal = double.tryParse(data.grandTotal) ?? 0.0;
         
+        _savedEditItemCharges.clear();
+        for (final item in response.data.items) {
+          if (item.itemId.isNotEmpty) {
+            _savedEditItemCharges[item.itemId] = {
+              'damaged': item.damaged,
+              'missing': item.missing,
+              'damage_charge': item.damageCharge,
+              'missing_charge': item.missingCharge,
+            };
+          }
+        }
         _productRows = response.data.items.map((item) {
           final row = RentalReturnRow()
             ..selectedProductId = item.itemId
@@ -192,6 +213,103 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     if (data != null && data.status) {
       setState(() => _customers = data.data);
     }
+  }
+
+  Future<void> _loadStaffRates() async {
+    try {
+      final data = await HttpService.getStaffRates();
+      if (data != null && data.status && mounted) {
+        setState(() => _staffRates = data.data);
+      }
+    } catch (e) {
+      log('Error loading staff rates: $e');
+    }
+  }
+
+  Future<void> _loadRentalChargeSettings() async {
+    try {
+      final settings = await HttpService.getRentalChargeSettings();
+      if (!mounted) return;
+      setState(() {
+        _autoFillDamageCharge = settings['auto_fill_damage_charge'] == true;
+        _autoFillMissingCharge = settings['auto_fill_missing_charge'] == true;
+      });
+    } catch (e) {
+      log('Error loading rental charge settings: $e');
+    }
+  }
+
+  Future<void> _fetchRentIssueLabours(String rentId) async {
+    if (rentId.trim().isEmpty) return;
+    try {
+      final response = await HttpService.rentIssueDetails(rentId.trim());
+      if (!mounted) return;
+      if (response != null && response.status) {
+        final labours = response.data.labours;
+        final List<RentalReturnLabourRow> populated = [];
+        for (final labour in labours) {
+          final row = RentalReturnLabourRow();
+          row.id = labour.id.trim().isNotEmpty ? labour.id.trim() : null;
+          row.selectedLabourId =
+              labour.labourId.trim().isNotEmpty ? labour.labourId.trim() : null;
+          if (labour.labourName.trim().isNotEmpty) {
+            row.labourName = labour.labourName.trim();
+          } else if (row.selectedLabourId != null) {
+            final staffMatch = _staffRates.firstWhere(
+              (s) => s.id == row.selectedLabourId,
+              orElse: () =>
+                  StaffRate(id: '', name: '', hourlyRate: '', dailyRate: ''),
+            );
+            row.labourName =
+                staffMatch.name.isNotEmpty ? staffMatch.name : null;
+          }
+          final rt = labour.rateType.trim().toLowerCase();
+          row.rateType = (rt == 'hourly' || rt == 'daily') ? rt : 'daily';
+          row.rateController.text = labour.rate;
+          row.durationController.text = labour.duration;
+          row.amountController.text = labour.amount;
+          row.paidAmountController.text = labour.paidAmount;
+          row.chargedReturnId = labour.chargedReturnId;
+          populated.add(row);
+        }
+
+        final oldRows = List<RentalReturnLabourRow>.from(_labourRows);
+        setState(() {
+          _labourRows = populated;
+          _labourTotal = populated.fold<double>(
+            0.0,
+            (sum, r) => sum + (double.tryParse(r.amountController.text) ?? 0.0),
+          );
+        });
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          for (final r in oldRows) {
+            r.dispose();
+          }
+        });
+      }
+    } catch (e) {
+      log('Error fetching rent issue labours: $e');
+    }
+  }
+
+  void _recalculateLabourRow(RentalReturnLabourRow row) {
+    final rate = double.tryParse(row.rateController.text) ?? 0.0;
+    final duration = double.tryParse(row.durationController.text) ?? 0.0;
+    row.amountController.text = (rate * duration).toStringAsFixed(2);
+    _recalculateLabourTotal();
+  }
+
+  void _recalculateLabourTotal() {
+    double total = 0.0;
+    for (final row in _labourRows) {
+      if (row.selectedLabourId == null && (row.labourName ?? '').isEmpty) {
+        continue;
+      }
+      total += double.tryParse(row.amountController.text) ?? 0.0;
+    }
+    setState(() {
+      _labourTotal = total;
+    });
   }
 
   Future<void> _loadLocations() async {
@@ -276,21 +394,49 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           _invoiceDateController.text = _formatDate(_details!.issuedDate);
           final String issuedDateStr = data.data.issuedDate;
           
+          final bool isEditMode = widget.returnId != null;
           _productRows = data.data.items.map((item) {
+            final saved = isEditMode
+                ? (_savedEditItemCharges[item.id] ??
+                    _savedEditItemCharges[item.productId])
+                : null;
+            final int initialReturningQty = isEditMode ? item.returnedQty : 0;
+            final int initialDamagedQty =
+                isEditMode ? (int.tryParse(saved?['damaged'] ?? '') ?? 0) : 0;
+            final int initialMissingQty =
+                isEditMode ? (int.tryParse(saved?['missing'] ?? '') ?? 0) : 0;
+            final int maxAvailableQty = isEditMode
+                ? (item.qtyRemaining +
+                    item.returnedQty +
+                    initialDamagedQty +
+                    initialMissingQty)
+                : item.qtyRemaining;
             final row = RentalReturnRow()
               ..selectedProductId = item.id
               ..productName = item.productName
               ..unitPrice = double.tryParse(item.unitPrice) ?? 0.0
-              ..maxQty = item.qtyRemaining
-              ..returningQty = 0
-              ..damagedQty = 0
-              ..missingQty = 0
-              ..isReturning = false
-              ..isDamaged = false
-              ..isMissing = false
+              ..purchasePrice = item.purchasePrice
+              ..maxQty = maxAvailableQty
+              ..returningQty = initialReturningQty
+              ..damagedQty = initialDamagedQty
+              ..missingQty = initialMissingQty
+              ..isReturning = initialReturningQty > 0
+              ..isDamaged = initialDamagedQty > 0
+              ..isMissing = initialMissingQty > 0
               ..noOfDaysController.text = _calculateDuration(issuedDateStr);
 
             row.ratePerDayController.text = row.unitPrice.toStringAsFixed(2);
+            if (!_autoFillDamageCharge) {
+              final savedDamageCharge = (saved?['damage_charge'] ?? '').trim();
+              row.damageChargeController.text =
+                  savedDamageCharge.isNotEmpty ? savedDamageCharge : "0.00";
+            }
+            if (!_autoFillMissingCharge) {
+              final savedMissingCharge =
+                  (saved?['missing_charge'] ?? '').trim();
+              row.missingChargeController.text =
+                  savedMissingCharge.isNotEmpty ? savedMissingCharge : "0.00";
+            }
             _recalculateRowInternal(row);
             return row;
           }).toList();
@@ -322,9 +468,10 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           _transportationChargesController.text =
               _details!.transportationCharges.toStringAsFixed(0);
 
-          _calculateSummary();
+          _syncChargesToSummary();
         });
       }
+      await _fetchRentIssueLabours(_selectedRentId!);
     } catch (e) {
       log('Error fetching return details: $e');
     }
@@ -356,6 +503,33 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     row.gstAmountController.text = gstAmount.toStringAsFixed(2);
 
     row.totalController.text = grossAmount.toStringAsFixed(2);
+
+    if (_autoFillDamageCharge) {
+      final double autoDamage =
+          (row.isDamaged && row.damagedQty > 0)
+              ? row.purchasePrice * row.damagedQty
+              : 0.0;
+      row.damageChargeController.text = autoDamage.toStringAsFixed(2);
+    }
+    if (_autoFillMissingCharge) {
+      final double autoMissing =
+          (row.isMissing && row.missingQty > 0)
+              ? row.purchasePrice * row.missingQty
+              : 0.0;
+      row.missingChargeController.text = autoMissing.toStringAsFixed(2);
+    }
+  }
+
+  void _syncChargesToSummary() {
+    double totalDamaged = 0.0;
+    double totalMissing = 0.0;
+    for (final row in _productRows) {
+      totalDamaged += double.tryParse(row.damageChargeController.text) ?? 0.0;
+      totalMissing += double.tryParse(row.missingChargeController.text) ?? 0.0;
+    }
+    _damagedChargesController.text = totalDamaged.toStringAsFixed(2);
+    _missingChargesController.text = totalMissing.toStringAsFixed(2);
+    _calculateSummary();
   }
 
   void _recalculateRow(int index) {
@@ -489,6 +663,14 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   'returning': row.isReturning ? '1' : '0',
                   'damaged': row.isDamaged ? '1' : '0',
                   'missing': row.isMissing ? '1' : '0',
+                  'damage_charge':
+                      row.damageChargeController.text.trim().isNotEmpty
+                          ? row.damageChargeController.text.trim()
+                          : '0.00',
+                  'missing_charge':
+                      row.missingChargeController.text.trim().isNotEmpty
+                          ? row.missingChargeController.text.trim()
+                          : '0.00',
                 })
             .toList(),
         'addon_products': _addonReturnRows
@@ -503,6 +685,27 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   // 'returning': row.returningQty > 0 ? '1' : '0',
                   // 'damaged': row.damagedQty > 0 ? '1' : '0',
                   // 'missing': row.missingQty > 0 ? '1' : '0',
+                })
+            .toList(),
+        'labour_total': _labourTotal.toStringAsFixed(2),
+        'labours': _labourRows
+            .where((row) =>
+                row.selectedLabourId != null &&
+                row.selectedLabourId!.trim().isNotEmpty)
+            .map((row) => {
+                  if (row.id != null && row.id!.isNotEmpty) 'id': row.id,
+                  'labour_id': row.selectedLabourId,
+                  'labour_name': row.labourName ?? '',
+                  'rate': row.rateController.text,
+                  'labour_rate': row.rateController.text,
+                  'rate_type': row.rateType,
+                  'duration': row.durationController.text,
+                  'labour_return_duration': row.durationController.text,
+                  'amount': row.amountController.text,
+                  'paid_amount':
+                      row.paidAmountController.text.trim().isNotEmpty
+                          ? row.paidAmountController.text.trim()
+                          : '0.00',
                 })
             .toList(),
       };
@@ -632,8 +835,11 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     row.isDamaged = val ?? false;
                     if (!row.isDamaged) {
                       row.damagedQty = 0;
+                      if (_autoFillDamageCharge) {
+                        row.damageChargeController.text = '0.00';
+                      }
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }
                   });
                 },
@@ -647,8 +853,11 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     row.isMissing = val ?? false;
                     if (!row.isMissing) {
                       row.missingQty = 0;
+                      if (_autoFillMissingCharge) {
+                        row.missingChargeController.text = '0.00';
+                      }
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }
                   });
                 },
@@ -679,7 +888,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     (val) => setState(() {
                       row.damagedQty = val;
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }),
                   ),
                 if (row.isDamaged && row.isMissing) const SizedBox(width: 6),
@@ -691,7 +900,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     (val) => setState(() {
                       row.missingQty = val;
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }),
                   ),
               ],
@@ -709,6 +918,114 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
               _buildCompactField('Total', row.totalController, index,
                   readOnly: true),
             ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _buildChargeCompactField(
+                label: 'Damaged Charge',
+                controller: row.damageChargeController,
+                readOnly: _autoFillDamageCharge,
+                showAutoTag: _autoFillDamageCharge,
+                onChanged: (_) => _syncChargesToSummary(),
+              ),
+              const SizedBox(width: 8),
+              _buildChargeCompactField(
+                label: 'Missing Charge',
+                controller: row.missingChargeController,
+                readOnly: _autoFillMissingCharge,
+                showAutoTag: _autoFillMissingCharge,
+                onChanged: (_) => _syncChargesToSummary(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAutoTag() {
+    return Container(
+      margin: const EdgeInsets.only(left: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2a86c9).withOpacity(0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: const Color(0xFF2a86c9).withOpacity(0.35),
+          width: 0.8,
+        ),
+      ),
+      child: const Text(
+        'Auto',
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF2a86c9),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChargeCompactField({
+    required String label,
+    required TextEditingController controller,
+    required bool readOnly,
+    required bool showAutoTag,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (showAutoTag) _buildAutoTag(),
+            ],
+          ),
+          const SizedBox(height: 4),
+          TextFormField(
+            controller: controller,
+            readOnly: readOnly,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: readOnly ? FontWeight.w600 : FontWeight.normal,
+              color: readOnly ? Colors.black87 : Colors.black,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              filled: true,
+              fillColor:
+                  readOnly ? const Color(0xFFEBF1F5) : Colors.grey.shade50,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6),
+                borderSide: const BorderSide(color: Color(0xFF2a86c9)),
+              ),
+            ),
+            onChanged: readOnly ? null : onChanged,
           ),
         ],
       ),
@@ -1068,9 +1385,21 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
         const SizedBox(height: 8),
         _buildSummaryGridRow('Transportation Charges', null, controller: _transportationChargesController),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Damaged charges', null, controller: _damagedChargesController),
+        _buildSummaryGridRow(
+          'Damaged Charges',
+          _damagedChargesController.text,
+          controller: _damagedChargesController,
+          isReadOnly: _autoFillDamageCharge,
+          showAutoTag: _autoFillDamageCharge,
+        ),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Missing Charges', null, controller: _missingChargesController),
+        _buildSummaryGridRow(
+          'Missing Charges',
+          _missingChargesController.text,
+          controller: _missingChargesController,
+          isReadOnly: _autoFillMissingCharge,
+          showAutoTag: _autoFillMissingCharge,
+        ),
         const SizedBox(height: 8),
         _buildSummaryGridRow('Invoice Amount', _invoiceAmount.toStringAsFixed(2), isReadOnly: true),
         const SizedBox(height: 8),
@@ -1079,18 +1408,27 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
   }
 
   Widget _buildSummaryGridRow(String label, String? displayValue,
-      {TextEditingController? controller, bool isReadOnly = false}) {
+      {TextEditingController? controller,
+      bool isReadOnly = false,
+      bool showAutoTag = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+              if (showAutoTag) _buildAutoTag(),
+            ],
           ),
         ),
         const SizedBox(width: 12),
@@ -1422,6 +1760,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     ),
                     const SizedBox(height: 12),
                     _buildAddonProductsSection(),
+                    const SizedBox(height: 12),
+                    _buildLabourSection(),
                     const SizedBox(height: 12),
                     _buildSummaryCard(),
                     const SizedBox(height: 12),
@@ -1878,12 +2218,415 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     _missingChargesController.dispose();
     _rentReturnIdController.dispose();
     _invoiceNoController.dispose();
+    for (var pRow in _productRows) {
+      pRow.dispose();
+    }
     for (var aRow in _addonReturnRows) {
       aRow.returningController.dispose();
       aRow.damagedController.dispose();
       aRow.missingController.dispose();
     }
+    for (var lRow in _labourRows) {
+      lRow.dispose();
+    }
     super.dispose();
+  }
+
+  Widget _buildLabourSection() {
+    return _buildSectionCard(
+      title: 'Labours',
+      icon: Icons.engineering_outlined,
+      children: [
+        const SizedBox(height: 10),
+        if (_labourRows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              "No labours added.",
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            ),
+          )
+        else
+          ...List.generate(
+            _labourRows.length,
+            (index) => _buildLabourRow(index),
+          ),
+        ElevatedButton(
+          onPressed: () {
+            setState(() {
+              _labourRows.add(RentalReturnLabourRow());
+            });
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF334155),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          ),
+          child: const Text(
+            "Add Labour",
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLabourRow(int index) {
+    final row = _labourRows[index];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  "${index + 1}",
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _showLabourSelectionDialog(index),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            row.selectedLabourId != null
+                                ? (row.labourName ?? "Select Labour")
+                                : "Select Labour",
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: row.selectedLabourId != null
+                                  ? Colors.black87
+                                  : Colors.grey.shade500,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (row.selectedLabourId != null)
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                row.selectedLabourId = null;
+                                row.labourName = null;
+                                row.rateController.clear();
+                                row.amountController.text = "0.00";
+                              });
+                              _recalculateLabourTotal();
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.only(right: 6),
+                              child: Icon(
+                                Icons.close,
+                                size: 14,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ),
+                        const Icon(
+                          Icons.arrow_drop_down,
+                          size: 20,
+                          color: Colors.grey,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                height: 36,
+                width: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEE5253),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                  onPressed: () {
+                    setState(() => _labourRows.removeAt(index));
+                    _recalculateLabourTotal();
+                    SchedulerBinding.instance
+                        .addPostFrameCallback((_) => row.dispose());
+                  },
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: _buildFormRow(
+                  row.rateType == 'hourly' ? "Rate/Hour" : "Rate/Day",
+                  TextFormField(
+                    controller: row.rateController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    decoration: _inputDecoration(),
+                    onChanged: (_) => _recalculateLabourRow(row),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: _buildFormRow(
+                  row.rateType == 'hourly' ? "Hours" : "Days",
+                  TextFormField(
+                    controller: row.durationController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    decoration: _inputDecoration(),
+                    onChanged: (_) => _recalculateLabourRow(row),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: _buildFormRow(
+                  "Amount",
+                  TextFormField(
+                    controller: row.amountController,
+                    readOnly: true,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue,
+                    ),
+                    decoration: _inputDecoration()
+                        .copyWith(fillColor: Colors.blue.shade50),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormRow(
+                  "Rate Type",
+                  DropdownButtonFormField<String>(
+                    value: (row.rateType == 'hourly' || row.rateType == 'daily')
+                        ? row.rateType
+                        : 'daily',
+                    isExpanded: true,
+                    decoration: _inputDecoration(),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black87,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'hourly', child: Text('Hourly')),
+                      DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                    ],
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        row.rateType = val;
+                        if (row.selectedLabourId != null) {
+                          final staffMatch = _staffRates.firstWhere(
+                            (l) => l.id == row.selectedLabourId,
+                            orElse: () => StaffRate(
+                              id: '',
+                              name: '',
+                              hourlyRate: '',
+                              dailyRate: '',
+                            ),
+                          );
+                          final fetchedRate = (val == 'hourly'
+                                  ? staffMatch.hourlyRate
+                                  : staffMatch.dailyRate)
+                              .trim();
+                          if (fetchedRate.isNotEmpty) {
+                            row.rateController.text = fetchedRate;
+                          }
+                        }
+                      });
+                      _recalculateLabourRow(row);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildFormRow(
+                  "Paid Amount",
+                  TextFormField(
+                    controller: row.paidAmountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    decoration: _inputDecoration(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLabourSelectionDialog(int index) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        String searchQuery = "";
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final usedIds = <String>{};
+            for (int i = 0; i < _labourRows.length; i++) {
+              final id = _labourRows[i].selectedLabourId;
+              if (i != index && id != null) usedIds.add(id);
+            }
+            final List<StaffRate> filtered = _staffRates
+                .where((l) =>
+                    !usedIds.contains(l.id) &&
+                    l.name.toLowerCase().contains(searchQuery.toLowerCase()))
+                .toList();
+            return AlertDialog(
+              title: const Text(
+                "Select Labour",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: "Search labour...",
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onChanged: (val) =>
+                          setDialogState(() => searchQuery = val),
+                    ),
+                    const SizedBox(height: 10),
+                    Flexible(
+                      child: filtered.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text("No labours found"),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              itemBuilder: (context, i) {
+                                final labour = filtered[i];
+                                final row = _labourRows[index];
+                                final rate = (row.rateType == 'hourly'
+                                        ? labour.hourlyRate
+                                        : labour.dailyRate)
+                                    .trim();
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    labour.name,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    rate.isNotEmpty
+                                        ? "₹$rate / ${row.rateType == 'hourly' ? 'hr' : 'day'}"
+                                        : "No ${row.rateType} rate set",
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: rate.isNotEmpty
+                                          ? Colors.grey.shade600
+                                          : Colors.orange.shade700,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    setState(() {
+                                      row.selectedLabourId = labour.id;
+                                      row.labourName = labour.name;
+                                      if (rate.isNotEmpty) {
+                                        row.rateController.text = rate;
+                                      }
+                                    });
+                                    _recalculateLabourRow(row);
+                                    Navigator.pop(context);
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Close"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 }
 
@@ -1895,10 +2638,15 @@ class RentalReturnRow {
       TextEditingController(text: "18");
   final TextEditingController gstAmountController = TextEditingController();
   final TextEditingController totalController = TextEditingController();
+  final TextEditingController damageChargeController =
+      TextEditingController(text: "0.00");
+  final TextEditingController missingChargeController =
+      TextEditingController(text: "0.00");
 
   String? selectedProductId;
   String? productName;
   double unitPrice = 0.0;
+  double purchasePrice = 0.0;
   int returningQty = 0;
   int damagedQty = 0;
   int missingQty = 0;
@@ -1907,6 +2655,17 @@ class RentalReturnRow {
   bool isDamaged = false;
   bool isMissing = false;
   RentalReturnRow();
+
+  void dispose() {
+    ratePerDayController.dispose();
+    noOfDaysController.dispose();
+    grossAmountController.dispose();
+    gstPercentController.dispose();
+    gstAmountController.dispose();
+    totalController.dispose();
+    damageChargeController.dispose();
+    missingChargeController.dispose();
+  }
 }
 
 class RentalAddonReturnRow {
@@ -1928,4 +2687,28 @@ class RentalAddonReturnRow {
       TextEditingController(text: "0");
 
   RentalAddonReturnRow();
+}
+
+class RentalReturnLabourRow {
+  String? id;
+  String? selectedLabourId;
+  String? labourName;
+  String rateType = 'daily';
+  String? chargedReturnId;
+  final TextEditingController rateController = TextEditingController();
+  final TextEditingController durationController =
+      TextEditingController(text: "1");
+  final TextEditingController amountController =
+      TextEditingController(text: "0.00");
+  final TextEditingController paidAmountController =
+      TextEditingController(text: "0.00");
+
+  RentalReturnLabourRow();
+
+  void dispose() {
+    rateController.dispose();
+    durationController.dispose();
+    amountController.dispose();
+    paidAmountController.dispose();
+  }
 }

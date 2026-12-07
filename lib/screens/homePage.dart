@@ -384,6 +384,7 @@ class _HomePageState extends State<HomePage> {
         child: result == true
             ? Scaffold(
                 key: _scaffoldKey,
+                extendBody: true,
                 backgroundColor: Colors.grey.shade200,
                 appBar: PreferredSize(
                   preferredSize: Size.fromHeight(
@@ -2150,7 +2151,7 @@ class _HomePageState extends State<HomePage> {
                                   },
                                 ),
                                 const SizedBox(
-                                  height: 20,
+                                  height: 90,
                                 ),
                               ],
                             )),

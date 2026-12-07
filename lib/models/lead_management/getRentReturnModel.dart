@@ -172,9 +172,12 @@ class Item {
   String qtyRented;
   String returning;
   String damaged;
+  String missing;
   String days;
   String ratePerDay;
   String total;
+  String damageCharge;
+  String missingCharge;
 
   Item({
     required this.returnItemId,
@@ -183,9 +186,12 @@ class Item {
     required this.qtyRented,
     required this.returning,
     required this.damaged,
+    this.missing = '',
     required this.days,
     required this.ratePerDay,
     required this.total,
+    this.damageCharge = '',
+    this.missingCharge = '',
   });
 
   factory Item.fromJson(Map<String, dynamic> json) {
@@ -196,9 +202,12 @@ class Item {
       qtyRented: json['qty_rented']?.toString() ?? '',
       returning: json['returning']?.toString() ?? '',
       damaged: json['damaged']?.toString() ?? '',
+      missing: json['missing']?.toString() ?? '',
       days: json['days']?.toString() ?? '',
       ratePerDay: json['rate_per_day']?.toString() ?? '',
       total: json['total']?.toString() ?? '',
+      damageCharge: json['damage_charge']?.toString() ?? '',
+      missingCharge: json['missing_charge']?.toString() ?? '',
     );
   }
 
@@ -210,9 +219,12 @@ class Item {
       'qty_rented': qtyRented,
       'returning': returning,
       'damaged': damaged,
+      'missing': missing,
       'days': days,
       'rate_per_day': ratePerDay,
       'total': total,
+      'damage_charge': damageCharge,
+      'missing_charge': missingCharge,
     };
   }
 }

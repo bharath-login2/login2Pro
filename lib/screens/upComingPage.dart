@@ -32,6 +32,7 @@ class _UpComingPageState extends State<UpComingPage> {
   Widget build(BuildContext context) {
     Size size = MediaQuery.of(context).size;
     return Scaffold(
+        extendBody: true,
         backgroundColor: Colors.white,
         body: Column(
           children: [

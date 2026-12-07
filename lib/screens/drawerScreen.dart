@@ -21,6 +21,9 @@ import '../../models/commonsettingsModel.dart';
 import '../../screens/authentication/login.dart';
 import '../../screens/changePassword.dart';
 import '../../screens/homePage.dart';
+import 'callLogs/callLogs.dart';
+import 'leadManagement/callHistoryPage.dart';
+import 'officialWhatsapp/chat_home_screen.dart';
 import '../../service/service.dart';
 import 'package:login2/models/lead_management/profile_response_model.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +50,15 @@ class _DraweScreenState extends State<DraweScreen> {
   String role = '';
   String roleId = '';
   String userId = '';
+  String whatsappPermissions = '';
+  String workWithoutLogin = '';
+  bool uploadCallLog = false;
+  String startAndStopWorkPermission = '';
   bool isVisible = true;
+
+  bool get _canShowCallLog => uploadCallLog;
+  bool get _canShowWhatsApp =>
+      whatsappPermissions.trim().toLowerCase() == 'true';
   final List<Color> _textColors = [
     Colors.red,
     Colors.green,
@@ -92,6 +103,22 @@ class _DraweScreenState extends State<DraweScreen> {
     role = await Common.getSharedPref("role");
     roleId = await Common.getSharedPref("roleId");
     userId = await Common.getSharedPref("userId");
+    workWithoutLogin =
+        (await Common.getSharedPref("workWithoutLogin") ?? '').toString();
+    whatsappPermissions =
+        (await Common.getSharedPref("officialWhatsApp") ?? '').toString();
+    startAndStopWorkPermission =
+        (await Common.getSharedPref("startAndStopWorkPermission") ?? '')
+            .toString();
+    final uploadCallLogPref = await Common.getSharedPref("uploadCallLog");
+    if (uploadCallLogPref is bool) {
+      uploadCallLog = uploadCallLogPref;
+    } else if (uploadCallLogPref is String) {
+      uploadCallLog = uploadCallLogPref.trim().toLowerCase() == "true";
+    } else {
+      uploadCallLog = false;
+    }
+    if (!mounted) return;
     setState(() {
       result = result1;
     });
@@ -104,6 +131,136 @@ class _DraweScreenState extends State<DraweScreen> {
       updatedata = await HttpService.forceUpdate();
       setState(() {});
     }
+  }
+
+  void _showLoginAlertDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: const Text('Alert !!!'),
+          content: const Text('Please Login To Make Any Changes In The App'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _onCallLogTap() async {
+    if (startAndStopWorkPermission == "true" && workWithoutLogin != "true") {
+      _showLoginAlertDialog();
+      return;
+    }
+
+    if (Platform.isAndroid) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CallLogs(
+            widget.token,
+            name,
+            userId,
+          ),
+        ),
+      );
+    } else if (Platform.isIOS) {
+      final accessCallRecordingPermission =
+          await Common.getSharedPref("accessCallRecordingPermission");
+      final currentUserId = await Common.getSharedPref("userId");
+      final currentName = await Common.getSharedPref("name");
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CallHistoryPage(
+            widget.token,
+            currentName,
+            currentUserId,
+            accessCallRecordingPermission == "true",
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onWhatsAppTap() {
+    if (startAndStopWorkPermission == "true" && workWithoutLogin != "true") {
+      _showLoginAlertDialog();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ChatHomeScreen(),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionTile({
+    required String title,
+    required Color accentColor,
+    required Widget leadingIcon,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Material(
+        color: accentColor.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          splashColor: accentColor.withOpacity(0.16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: accentColor.withOpacity(0.22),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: leadingIcon,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: accentColor.withOpacity(0.8),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -328,6 +485,37 @@ class _DraweScreenState extends State<DraweScreen> {
                           child: ListView(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             children: [
+                              if (_canShowCallLog)
+                                _buildQuickActionTile(
+                                  title: 'Call Log',
+                                  accentColor: const Color(0xFF2a86c9),
+                                  leadingIcon: const Icon(
+                                    Icons.call_rounded,
+                                    color: Color(0xFF2a86c9),
+                                    size: 19,
+                                  ),
+                                  onTap: _onCallLogTap,
+                                ),
+                              if (_canShowWhatsApp)
+                                _buildQuickActionTile(
+                                  title: 'WhatsApp',
+                                  accentColor: const Color(0xFF25D366),
+                                  leadingIcon: Image.asset(
+                                    'assets/main/whatsappIcon.png',
+                                    width: 20,
+                                    height: 20,
+                                  ),
+                                  onTap: _onWhatsAppTap,
+                                ),
+                              if (_canShowCallLog || _canShowWhatsApp)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 6),
+                                  child: Divider(
+                                    height: 1,
+                                    color: Color(0xFFE2E8F0),
+                                  ),
+                                ),
                               ListTile(
                                 leading: SizedBox(
                                   width: 25,

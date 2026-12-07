@@ -30,6 +30,7 @@ class RentalIssueData {
   final RentIssue rentIssue;
   final List<RentItem> rentItems;
   final List<AddonProduct> addonProducts;
+  final List<RentIssueLabour> labours;
   final AddressDetail? billingAddress;
   final AddressDetail? shippingAddress;
 
@@ -37,6 +38,7 @@ class RentalIssueData {
     required this.rentIssue,
     required this.rentItems,
     this.addonProducts = const [],
+    this.labours = const [],
     this.billingAddress,
     this.shippingAddress,
   });
@@ -49,6 +51,11 @@ class RentalIssueData {
           .toList(),
       addonProducts: (json['addon_products'] as List? ?? [])
           .map((item) => AddonProduct.fromJson(item))
+          .toList(),
+      labours: (json['labours'] is List ? json['labours'] as List : const [])
+          .whereType<Map>()
+          .map((item) =>
+              RentIssueLabour.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
       billingAddress: json['billing_address'] != null &&
               json['billing_address'] is Map<String, dynamic>
@@ -66,6 +73,7 @@ class RentalIssueData {
       'rent_issue': rentIssue.toJson(),
       'rent_items': rentItems.map((item) => item.toJson()).toList(),
       'addon_products': addonProducts.map((item) => item.toJson()).toList(),
+      'labours': labours.map((item) => item.toJson()).toList(),
       'billing_address': billingAddress?.toJson(),
       'shipping_address': shippingAddress?.toJson(),
     };
@@ -433,6 +441,65 @@ class AddressDetail {
       'post_office': postOffice,
       'gst_num': gstNum,
       'company_id': companyId,
+    };
+  }
+}
+
+class RentIssueLabour {
+  final String id;
+  final String rentIssueId;
+  final String labourId;
+  final String rate;
+  final String rateType;
+  final String duration;
+  final String amount;
+  final String paidAmount;
+  final String? chargedReturnId;
+  final String labourName;
+
+  RentIssueLabour({
+    required this.id,
+    required this.rentIssueId,
+    required this.labourId,
+    required this.rate,
+    required this.rateType,
+    required this.duration,
+    required this.amount,
+    required this.paidAmount,
+    this.chargedReturnId,
+    required this.labourName,
+  });
+
+  factory RentIssueLabour.fromJson(Map<String, dynamic> json) {
+    final rawRateType = (json['rate_type'] ?? 'daily').toString().trim().toLowerCase();
+    return RentIssueLabour(
+      id: json['id']?.toString() ?? '',
+      rentIssueId: json['rent_issue_id']?.toString() ?? '',
+      labourId: json['labour_id']?.toString() ?? '',
+      rate: json['rate']?.toString() ?? '0.00',
+      rateType: (rawRateType == 'hourly' || rawRateType == 'daily')
+          ? rawRateType
+          : 'daily',
+      duration: json['duration']?.toString() ?? '0',
+      amount: json['amount']?.toString() ?? '0.00',
+      paidAmount: json['paid_amount']?.toString() ?? '0.00',
+      chargedReturnId: json['charged_return_id']?.toString(),
+      labourName: json['labour_name']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'rent_issue_id': rentIssueId,
+      'labour_id': labourId,
+      'rate': rate,
+      'rate_type': rateType,
+      'duration': duration,
+      'amount': amount,
+      'paid_amount': paidAmount,
+      'charged_return_id': chargedReturnId,
+      'labour_name': labourName,
     };
   }
 }

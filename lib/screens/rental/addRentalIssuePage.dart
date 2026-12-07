@@ -204,6 +204,7 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
             StaffRate(id: '', name: '', hourlyRate: '', dailyRate: ''),
       );
       final rate = _labourRawRate(labour);
+      row.rateType = _rentType;
       row.rateController.text = rate;
       if (rate.isEmpty) missingLabours.add(row.labourName ?? 'Labour');
     }
@@ -323,6 +324,37 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
           _addonProductRows.add(aRow);
         }
         if (_addonProductRows.isEmpty) _addonProductRows.add(AddonProductRow());
+
+        for (final existing in _labourRows) {
+          existing.dispose();
+        }
+        _labourRows.clear();
+        for (final labour in response.data.labours) {
+          final lRow = LabourRow();
+          lRow.id = labour.id.trim().isNotEmpty ? labour.id.trim() : null;
+          lRow.selectedLabourId =
+              labour.labourId.trim().isNotEmpty ? labour.labourId.trim() : null;
+          if (labour.labourName.trim().isNotEmpty) {
+            lRow.labourName = labour.labourName.trim();
+          } else if (lRow.selectedLabourId != null) {
+            final staffMatch = _staffRates.firstWhere(
+              (s) => s.id == lRow.selectedLabourId,
+              orElse: () =>
+                  StaffRate(id: '', name: '', hourlyRate: '', dailyRate: ''),
+            );
+            lRow.labourName =
+                staffMatch.name.isNotEmpty ? staffMatch.name : null;
+          }
+          final rt = labour.rateType.trim().toLowerCase();
+          lRow.rateType = (rt == 'hourly' || rt == 'daily') ? rt : _rentType;
+          lRow.rateController.text = labour.rate;
+          lRow.daysController.text = labour.duration;
+          lRow.amountController.text = labour.amount;
+          lRow.paidAmountController.text = labour.paidAmount;
+          lRow.chargedReturnId = labour.chargedReturnId;
+          _labourRows.add(lRow);
+        }
+        _calculateSummary();
       }
     } catch (e) {
       log('Error loading edit data: $e');
@@ -796,11 +828,19 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
         'labours': _labourRows
             .where((row) => row.selectedLabourId != null)
             .map((row) => {
+                  if (row.id != null && row.id!.isNotEmpty) 'id': row.id,
                   'labour_id': row.selectedLabourId,
+                  'labour_name': row.labourName ?? '',
+                  'rate': row.rateController.text,
                   'labour_rate': row.rateController.text,
+                  'rate_type': row.rateType,
+                  'duration': row.daysController.text,
                   'labour_duration':
                       row.daysController.text, // hours when hourly
                   'amount': row.amountController.text,
+                  'paid_amount': row.paidAmountController.text.trim().isNotEmpty
+                      ? row.paidAmountController.text.trim()
+                      : '0.00',
                 })
             .toList(),
       };
@@ -1661,6 +1701,7 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
           onPressed: () {
             setState(() {
               final row = LabourRow();
+              row.rateType = _rentType;
               row.daysController.text = _totalDays.toString();
               _labourRows.add(row);
             });
@@ -1792,10 +1833,11 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
               Expanded(
                 flex: 3,
                 child: _buildFormRow(
-                  _isHourly ? "Rate/Hour" : "Rate/Day",
+                  row.rateType == 'hourly' ? "Rate/Hour" : "Rate/Day",
                   TextFormField(
                     controller: row.rateController,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w500),
                     decoration: _inputDecoration(isDense: true),
@@ -1807,10 +1849,11 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
               Expanded(
                 flex: 3,
                 child: _buildFormRow(
-                  _isHourly ? "Hours" : "Days",
+                  row.rateType == 'hourly' ? "Hours" : "Days",
                   TextFormField(
                     controller: row.daysController,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w500),
                     decoration: _inputDecoration(isDense: true),
@@ -1832,6 +1875,71 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
                         color: Colors.blue),
                     decoration: _inputDecoration(isDense: true)
                         .copyWith(fillColor: Colors.blue.shade50),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Rate Type / Paid Amount
+          Row(
+            children: [
+              Expanded(
+                child: _buildFormRow(
+                  "Rate Type",
+                  DropdownButtonFormField<String>(
+                    value: (row.rateType == 'hourly' || row.rateType == 'daily')
+                        ? row.rateType
+                        : 'daily',
+                    isExpanded: true,
+                    decoration: _inputDecoration(isDense: true),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black87,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'hourly', child: Text('Hourly')),
+                      DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                    ],
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        row.rateType = val;
+                        if (row.selectedLabourId != null) {
+                          final staffMatch = _staffRates.firstWhere(
+                            (l) => l.id == row.selectedLabourId,
+                            orElse: () => StaffRate(
+                                id: '',
+                                name: '',
+                                hourlyRate: '',
+                                dailyRate: ''),
+                          );
+                          final fetchedRate = (val == 'hourly'
+                                  ? staffMatch.hourlyRate
+                                  : staffMatch.dailyRate)
+                              .trim();
+                          if (fetchedRate.isNotEmpty) {
+                            row.rateController.text = fetchedRate;
+                          }
+                        }
+                      });
+                      _onLabourChanged(row);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildFormRow(
+                  "Paid Amount",
+                  TextFormField(
+                    controller: row.paidAmountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w500),
+                    decoration: _inputDecoration(isDense: true),
                   ),
                 ),
               ),
@@ -3343,12 +3451,17 @@ class AddonProductRow {
 }
 
 class LabourRow {
+  String? id;
   String? selectedLabourId;
   String? labourName;
+  String rateType = 'daily';
+  String? chargedReturnId;
   final TextEditingController rateController = TextEditingController();
   final TextEditingController daysController =
       TextEditingController(text: "1"); // hours when rent type is hourly
   final TextEditingController amountController =
+      TextEditingController(text: "0.00");
+  final TextEditingController paidAmountController =
       TextEditingController(text: "0.00");
 
   LabourRow();
@@ -3357,5 +3470,6 @@ class LabourRow {
     rateController.dispose();
     daysController.dispose();
     amountController.dispose();
+    paidAmountController.dispose();
   }
 }
