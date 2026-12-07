@@ -282,6 +282,7 @@ import 'package:login2/models/product_mannagement/rental_history_model.dart';
 import 'package:login2/screens/authentication/googleDriveAccountsModel.dart';
 import 'package:login2/screens/authentication/googleDriveFilesModel.dart';
 import 'package:login2/models/rental/staffRateListModel.dart';
+import 'package:login2/models/drive_status_model.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../models/commonConfigureModel.dart';
 import '../../models/commonsettingsModel.dart';
@@ -19271,6 +19272,29 @@ class HttpService {
       log("getRentalBillPdf error: $e");
     }
 
+    return null;
+  }
+
+  //check drive is active or not
+  static Future<DriveStatusResponse?> checkDriveStatus() async {
+    final token = await Common.getSharedPref("token");
+    final data = {
+      'token': token,
+    };
+
+    try {
+      final response = await _dio.post(
+        "${await Config.getUrl()}is_drive_exists",
+        data: FormData.fromMap(data),
+      );
+
+      if (response.statusCode == 200) {
+        log("checkDriveStatus response: ${response.data}");
+        return DriveStatusResponse.fromJson(response.data);
+      }
+    } catch (e) {
+      log("checkDriveStatus error: $e");
+    }
     return null;
   }
 }

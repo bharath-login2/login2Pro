@@ -136,10 +136,14 @@ class _HomePageState extends State<HomePage> {
   ProjectList? projectList;
   WorkStatusModel? workStatus;
   DateTime? createdAt;
+  bool _driveLoading = true;
+  bool _driveError = false;
+  bool _driveActive = false;
   @override
   void initState() {
     super.initState();
     getData();
+    _checkDriveStatus();
     _loadWorkStatus();
   }
 
@@ -324,6 +328,23 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.red,
       ),
     );
+  }
+
+  Future<void> _checkDriveStatus() async {
+    final result = await HttpService.checkDriveStatus();
+
+    if (!mounted) return;
+    setState(() {
+      _driveLoading = false;
+      if (result == null) {
+        // network / server failure
+        _driveError = true;
+        _driveActive = false;
+      } else {
+        _driveError = false;
+        _driveActive = result.status && result.data;
+      }
+    });
   }
 
   void _loadWorkStatus() async {
@@ -727,6 +748,14 @@ class _HomePageState extends State<HomePage> {
                                   velocity: const Velocity(
                                       pixelsPerSecond: Offset(40, 0)),
                                   intervalSpaces: 10,
+                                ),
+                                const SizedBox(height: 4),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 12),
+                                    child: _buildDriveBadge(),
+                                  ),
                                 ),
                                 const SizedBox(
                                   height: 15,
@@ -1255,8 +1284,10 @@ class _HomePageState extends State<HomePage> {
                                                 MaterialPageRoute(
                                                     builder: (context) =>
                                                         CustomerDashboardHome(
-                                                            token: widget.token!,
-                                                            scaffoldKey: _scaffoldKey)),
+                                                            token:
+                                                                widget.token!,
+                                                            scaffoldKey:
+                                                                _scaffoldKey)),
                                               );
                                             } else if (userDashboard!
                                                     .data.modules[i].menuName ==
@@ -2163,7 +2194,7 @@ class _HomePageState extends State<HomePage> {
                 endDrawer: DraweScreen(widget.token!),
                 floatingActionButtonLocation:
                     FloatingActionButtonLocation.centerDocked,
-               floatingActionButton: FloatingActionButton(
+                floatingActionButton: FloatingActionButton(
                   backgroundColor: Color(0xFF2a86c9),
                   onPressed: () {
                     // MenuDashboard =="true"?
@@ -2534,9 +2565,8 @@ class _HomePageState extends State<HomePage> {
                     latitude: position.latitude,
                     longitude: position.longitude,
                     faceData: faceBase64,
-                    image: capturedImage != null
-                        ? File(capturedImage.path)
-                        : null,
+                    image:
+                        capturedImage != null ? File(capturedImage.path) : null,
                   );
                   Navigator.of(context).pop();
                   if (res != null && res.status == true) {
@@ -2730,6 +2760,49 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  // drive check status
+  Widget _buildDriveBadge() {
+    Color color;
+    String label;
+
+    if (_driveLoading) {
+      color = Colors.grey;
+      label = 'Checking...';
+    } else if (_driveError) {
+      color = Colors.orange;
+      label = 'Unable to check';
+    } else if (_driveActive) {
+      color = Colors.green;
+      label = 'Drive Active';
+    } else {
+      color = Colors.red;
+      label = 'Drive Inactive';
+    }
+
+    return GestureDetector(
+      onTap: _checkDriveStatus, // tap to refresh
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/icons/google-drive.png',
+            width: 14,
+            height: 14,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }
