@@ -95,9 +95,9 @@ class Data {
   String? faceDetection;
   String? companyLocation;
   String? assignWork;
-   String? editassignWork;
-     String? deleteassignWork;
-   String? markAttendance;
+  String? editassignWork;
+  String? deleteassignWork;
+  String? markAttendance;
   String? addWorkModule;
   String? viewAttendanceSection;
   String? viewPendingWorks;
@@ -132,6 +132,7 @@ class Data {
   String? startWorkOrder;
   String? startWorkOrderCamera;
   bool? mandatoryServiceFields;
+  bool? uploadCallRecording;
   Data({
     this.ProjectDashboard,
     this.LeadDashboard,
@@ -196,8 +197,8 @@ class Data {
     this.faceDetection,
     this.companyLocation,
     this.assignWork,
-      this.editassignWork,
-      this.deleteassignWork,
+    this.editassignWork,
+    this.deleteassignWork,
     this.markAttendance,
     this.addWorkModule,
     this.viewAttendanceSection,
@@ -233,6 +234,7 @@ class Data {
     this.startWorkOrder,
     this.startWorkOrderCamera,
     this.mandatoryServiceFields,
+    this.uploadCallRecording,
   });
 
   Data.fromJson(Map<String, dynamic> json) {
@@ -299,8 +301,8 @@ class Data {
     faceDetection = json['face_detection'];
     companyLocation = json['company_location'];
     assignWork = json['assign_work'];
-      editassignWork = json['edit_assign_work'];
-      deleteassignWork = json['delete_assign_work'];
+    editassignWork = json['edit_assign_work'];
+    deleteassignWork = json['delete_assign_work'];
     markAttendance = json['mark_attendance'];
     addWorkModule = json['add_work_module'];
     viewAttendanceSection = json['view_attendance'];
@@ -340,6 +342,8 @@ class Data {
         rawMandatory == 'true' ||
         rawMandatory == 1 ||
         rawMandatory == '1';
+    uploadCallRecording = json['upload_call_recording'] == true ||
+        json['upload_call_recording']?.toString() == 'true';
   }
 
   Map<String, dynamic> toJson() {
@@ -403,8 +407,8 @@ class Data {
     data['face_detection'] = faceDetection;
     data['company_location'] = companyLocation;
     data['assign_work'] = assignWork;
-      data['edit_assign_work'] = editassignWork;
-      data['delete_assign_work'] = deleteassignWork;
+    data['edit_assign_work'] = editassignWork;
+    data['delete_assign_work'] = deleteassignWork;
     data['mark_attendance'] = markAttendance;
     data['add_work_module'] = addWorkModule;
     data['view_attendance'] = viewAttendanceSection;
@@ -439,6 +443,7 @@ class Data {
     data['add_attendance_remark'] = addAttendanceRemarks;
     data['start_work_order'] = startWorkOrder;
     data['start_work_order_camera'] = startWorkOrderCamera;
+    data['upload_call_recording'] = uploadCallRecording;
     return data;
   }
 }

@@ -508,6 +508,8 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
                   object1.data!.addAttendanceRemarks.toString());
               Common.saveSharedPref(
                   "uploadCallLog", object1.data!.uploadCallLog.toString());
+              Common.saveSharedPref("uploadCallRecording",
+                  (object1.data!.uploadCallRecording ?? false).toString());
               Common.saveSharedPref("addApproveLeavePermission",
                   object1.data!.addApproveLeave.toString());
               Common.saveSharedPref("rejectRequestLeavePermission",
@@ -518,7 +520,8 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
                   object1.data!.deleteLeaveRequest.toString());
               Common.saveSharedPref("sound", 'slow_spring_board');
               Common.saveSharedPref("token", object.data!.token.toString());
-              await Common.saveDateFilterFromToken(object.data!.token.toString());
+              await Common.saveDateFilterFromToken(
+                  object.data!.token.toString());
               Common.saveSharedPref(
                   "name", object.data!.name.toString().toUpperCase());
               Common.saveSharedPref("userId", object.data!.userId.toString());
@@ -534,10 +537,10 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
                   "companyLocation", object1.data!.companyLocation.toString());
               Common.saveSharedPref(
                   "assignWork", object1.data!.assignWork.toString());
-                   Common.saveSharedPref(
+              Common.saveSharedPref(
                   "editAssignWork", object1.data!.editassignWork.toString());
-                   Common.saveSharedPref(
-                  "deleteAssignWork", object1.data!.deleteassignWork.toString());
+              Common.saveSharedPref("deleteAssignWork",
+                  object1.data!.deleteassignWork.toString());
               Common.saveSharedPref(
                   "markAttendance", object1.data!.markAttendance.toString());
               Common.saveSharedPref("ProjectDashboardPermission",
@@ -761,7 +764,6 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
     handleAsync();
     getData();
     HiveUtil.clearAllCallLogs();
-    
   }
 
   @override

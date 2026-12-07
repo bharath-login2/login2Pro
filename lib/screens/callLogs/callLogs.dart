@@ -60,6 +60,7 @@ class _CallLogsState extends State<CallLogs> {
   String? permissionAccess = '';
   String? uploadPermission = '';
   String? permissionValue = '';
+  String? recordingUploadPermission;
   late bool deleteAccess;
   List deleteHistoryIds = [];
   bool onLongPressHistory = false;
@@ -774,7 +775,8 @@ class _CallLogsState extends State<CallLogs> {
   /// 'SIM 1' shows simSlotIndex == 0, 'SIM 2' shows simSlotIndex == 1.
   /// If SIM detection has no data, falls back to all call logs safely.
   List<CallLogEntry> get _filteredCallLogEntries {
-    return filterCallLogsBySim(_callLogEntries.toList(), _selectedSimFilter, _activeSims);
+    return filterCallLogsBySim(
+        _callLogEntries.toList(), _selectedSimFilter, _activeSims);
   }
 
   /// Filters CallLogEntry list by the selected SIM for automatic upload.
@@ -871,6 +873,9 @@ class _CallLogsState extends State<CallLogs> {
       final isAllowed = permissionAccess == 'true';
       debugPrint("callLogPermission now: $isAllowed");
       uploadPermission = await Common.getSharedPref("uploadCallLog");
+      recordingUploadPermission =
+          await Common.getSharedPref("uploadCallRecording");
+      print("recordingupload permission now: $recordingUploadPermission");
       String? deleteAccessStr =
           await Common.getSharedPref("accessCallHistoryPermission");
       roleId = await Common.getSharedPref("roleId");
@@ -3433,12 +3438,15 @@ class _CallLogsState extends State<CallLogs> {
                                                                                 ),
                                                                                 // Call recording audio upload
 
-                                                                                if (uploadPermission == "true") ...[
+                                                                                if (recordingUploadPermission == "true") ...[
                                                                                   const Spacer(),
                                                                                   Padding(
                                                                                     padding: const EdgeInsets.only(right: 10),
                                                                                     child: InkWell(
                                                                                       onTap: () async {
+                                                                                        if (!await CallRecordingService.hasRecordingUploadPermission()) {
+                                                                                          return;
+                                                                                        }
                                                                                         showDialog(
                                                                                           context: context,
                                                                                           barrierDismissible: false,

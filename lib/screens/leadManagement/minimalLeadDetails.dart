@@ -804,7 +804,9 @@ class _MinimalLeadDetailsState extends State<MinimalLeadDetails> {
     }
 
     Map<String, dynamic>? initialMatch;
-    if (targetCall != null) {
+    final canUploadRecording =
+      await CallRecordingService.hasRecordingUploadPermission();
+    if (targetCall != null && canUploadRecording) {
       try {
         print(
             'AUTO RECORDING [OPTION A]: Pre-upload scan started for target phone: ${targetCall.phoneNumber}');

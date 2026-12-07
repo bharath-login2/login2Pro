@@ -184,6 +184,8 @@ class _SplashScreenState extends State<SplashScreen> {
               object1.data!.startWorkOrderCamera?.toString() ?? "false");
           Common.saveSharedPref("mandatory_service_fields",
               object1.data!.mandatoryServiceFields?.toString() ?? "false");
+          Common.saveSharedPref("uploadCallRecording",
+              (object1.data!.uploadCallRecording ?? false).toString());
           if (object1.data!.ProjectDashboard == "true") {
             Navigator.pushAndRemoveUntil(
               context,
@@ -742,13 +744,13 @@ class _SplashScreenState extends State<SplashScreen> {
         return;
       }
       final deviceInfo = await getDeviceInfo();
-    //   HttpService.mobileDetails(
-    //  //   token: token,
-    //     deviceName: deviceInfo['deviceName'],
-    //     platform: deviceInfo['platform'],
-    //     osVersion: deviceInfo['osVersion'],
-    //     mobileName: deviceInfo['mobileName'],
-    //   );
+      //   HttpService.mobileDetails(
+      //  //   token: token,
+      //     deviceName: deviceInfo['deviceName'],
+      //     platform: deviceInfo['platform'],
+      //     osVersion: deviceInfo['osVersion'],
+      //     mobileName: deviceInfo['mobileName'],
+      //   );
 
       LoginCheckModel? loginCheck =
           await HttpService.loginCheck(token, firebaseToken!);

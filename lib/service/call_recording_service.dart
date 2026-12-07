@@ -79,6 +79,13 @@ class CallRecordingService {
     }
   }
 
+  /// checks if the user has enabled the upload call recording permission
+  static Future<bool> hasRecordingUploadPermission() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload(); // background isolate caches old values
+    return prefs.getString("uploadCallRecording")?.toLowerCase() == 'true';
+  }
+
   /// Exposes recording key mark as uploaded for initial multipart upload paths
   static Future<void> markRecordingUploadedLocally(
       String path, dynamic lastModified) async {
@@ -743,6 +750,9 @@ class CallRecordingService {
     required HiveCaallHistoryModel targetCall,
     String? token,
   }) async {
+    if (!await hasRecordingUploadPermission()) {
+      return;
+    }
     print(
         'AUTO RECORDING: >>> ENTERED processAutomaticRecordingUploadWithRetry <<<');
     print(
@@ -768,6 +778,9 @@ class CallRecordingService {
     await Future.delayed(retryDelay);
 
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (!await hasRecordingUploadPermission()) {
+        return;
+      }
       print('AUTO RECORDING: >>> BEGIN ATTEMPT $attempt of $maxAttempts <<<');
       bool uploaded = false;
       try {
@@ -811,6 +824,9 @@ class CallRecordingService {
     String? token,
   }) async {
     try {
+      if (!await hasRecordingUploadPermission()) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Checking and uploading call recordings...'),
@@ -966,6 +982,9 @@ class CallRecordingService {
     required List<HiveCaallHistoryModel> targetCalls,
     String? token,
   }) async {
+    if (!await hasRecordingUploadPermission()) {
+      return;
+    }
     if (targetCalls.isEmpty) {
       print('No eligible calls to process recordings for.');
       return;
@@ -980,6 +999,9 @@ class CallRecordingService {
     int totalUploaded = 0;
 
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (!await hasRecordingUploadPermission()) {
+        return;
+      }
       print(
         'Automatic recording scan: attempt $attempt/$maxAttempts',
       );
@@ -1073,12 +1095,14 @@ class CallRecordingService {
     required String id,
     String? token,
   }) async {
+    if (!await hasRecordingUploadPermission()) {
+      return false;
+    }
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.audio,
         allowMultiple: false,
       );
-
       if (result == null || result.files.isEmpty) {
         return false;
       }
@@ -1095,7 +1119,6 @@ class CallRecordingService {
       final response = await HttpService.uploadManualRecording(
         recordingPath: recordingPath,
         id: id,
-      
       );
 
       print('Manual upload response: $response');

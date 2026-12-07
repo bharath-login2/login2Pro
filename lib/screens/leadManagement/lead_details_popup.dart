@@ -137,7 +137,7 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
     const Color(0xFF0D47A1), // Blue 900 (index 12)
     const Color(0xFF3F51B5), // Indigo (index 13)
   ];
-
+  String? recordingUploadPermission;
   String? contactPermission;
   String? transferPermission;
   String? cloudCallPermission;
@@ -357,6 +357,14 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
 
   //manualaudio upload
   Future<void> _uploadManualRecording(String itemId) async {
+    if (recordingUploadPermission != "true") {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("You don't have permission to upload recordings"),
+        ),
+      );
+      return;
+    }
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -370,36 +378,35 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
         ),
       ),
     );
-
     try {
-      final success =
-          await CallRecordingService.uploadManualRecording(id: itemId);
+      if (recordingUploadPermission == "true") {
+        final success =
+            await CallRecordingService.uploadManualRecording(id: itemId);
 
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
+        if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success
-                ? 'Call log and recording uploaded successfully'
-                : 'Upload failed',
-            style: const TextStyle(color: Colors.white),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              success
+                  ? 'Call log and recording uploaded successfully'
+                  : 'Upload failed',
+              style: const TextStyle(color: Colors.white),
+            ),
+            backgroundColor: success ? Colors.green : Colors.red,
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: success ? Colors.green : Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
 
-      if (success) {
-        getSharedData();
-        _fetchPhoneCallLogs();
+        if (success) {
+          getSharedData();
+          _fetchPhoneCallLogs();
+        }
       }
     } catch (e, stackTrace) {
       log('Manual call and recording upload error: $e');
       log('$stackTrace');
       if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content:
@@ -408,6 +415,10 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
             duration: Duration(seconds: 2),
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
       }
     }
   }
@@ -694,7 +705,8 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
       final isAllowed = permissionAccess == 'true';
       debugPrint("callLogPermission now: $isAllowed");
       uploadPermission = await Common.getSharedPref("uploadCallLog");
-
+      recordingUploadPermission =
+          await Common.getSharedPref("uploadCallRecording");
       String? deleteAccessStr =
           await Common.getSharedPref("accessCallHistoryPermission");
       roleId = await Common.getSharedPref("roleId") ?? "";
@@ -1078,7 +1090,9 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
     }
 
     Map<String, dynamic>? initialMatch;
-    if (targetCall != null) {
+    final canUploadRecording =
+        await CallRecordingService.hasRecordingUploadPermission();
+    if (targetCall != null && canUploadRecording) {
       try {
         print(
             'AUTO RECORDING [OPTION A]: Pre-upload scan started for target phone: ${targetCall.phoneNumber}');
@@ -7720,7 +7734,7 @@ class _LeadDetailsPopupState extends State<LeadDetailsPopup>
                               ],
                             ),
                           ),
-                          if (uploadPermission == "true")
+                          if (recordingUploadPermission == "true")
                             Padding(
                               padding: const EdgeInsets.only(right: 10),
                               child: InkWell(

@@ -594,11 +594,13 @@ Future<void> handleCallLogUpload() async {
           );
 
           try {
-            await CallRecordingService
-                .processAutomaticRecordingsForTargetCallsWithRetry(
-              targetCalls: recordingTargets,
-              token: token,
-            );
+            if (await CallRecordingService.hasRecordingUploadPermission()) {
+              await CallRecordingService
+                  .processAutomaticRecordingsForTargetCallsWithRetry(
+                targetCalls: recordingTargets,
+                token: token,
+              );
+            }
 
             print('AUTO RECORDING DEBUG 4: Processor finished.');
           } catch (e, stackTrace) {
@@ -643,19 +645,18 @@ Future<void> processExistingCallsForAutomaticRecordings() async {
     }
 
     final token = await Common.getSharedPref('token');
-
-    await CallRecordingService
-        .processAutomaticRecordingsForTargetCallsWithRetry(
-      targetCalls: eligibleCalls,
-      token: token?.toString(),
-    );
+    if (await CallRecordingService.hasRecordingUploadPermission()) {
+      await CallRecordingService
+          .processAutomaticRecordingsForTargetCallsWithRetry(
+        targetCalls: eligibleCalls,
+        token: token?.toString(),
+      );
+    }
   } catch (e, stackTrace) {
     print('AUTO RECORDING: Existing-call scan failed: $e');
     print(stackTrace);
   }
 }
-
-
 
 Future<bool> uploadMissingLogsToServer(
     List<HiveCaallHistoryModel> callLogData) async {
@@ -705,7 +706,9 @@ Future<bool> uploadMissingLogsToServer(
   }
 
   Map<String, dynamic>? initialMatch;
-  if (targetCall != null) {
+  final canUploadRecording =
+      await CallRecordingService.hasRecordingUploadPermission();
+  if (targetCall != null && canUploadRecording) {
     try {
       print(
           'AUTO RECORDING [OPTION A]: Pre-upload scan started for target phone: ${targetCall.phoneNumber}');
