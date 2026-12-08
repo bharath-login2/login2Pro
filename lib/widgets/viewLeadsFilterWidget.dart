@@ -48,7 +48,7 @@ class _ViewLeadsFilterWidgetState extends State<ViewLeadsFilterWidget> {
   bool _isActiveStatusLoading = false;
   TagListForFilterModel? _tagListModel;
   bool _isTagLoading = false;
-String? selectedDateType;
+  String? selectedDateType;
   @override
   void initState() {
     super.initState();
@@ -64,8 +64,7 @@ String? selectedDateType;
     //   status = selectedStatusIds.isNotEmpty ? selectedStatusIds.first : null;
     // }
     _fetchActiveStatus();
-    selectedDateType =
-      widget.initialFilters?['dateType'] ?? 'created';
+    selectedDateType = widget.initialFilters?['dateType'] ?? 'created';
     // }
     if (selectedStatusIds.isNotEmpty) {
       _fetchTags(selectedStatusIds.first);
@@ -375,80 +374,82 @@ String? selectedDateType;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        widget.currentTab == "All Leads"?
-        Row(
-          children: [
-            Expanded(
-              child: RadioListTile<String>(
-                value: 'created',
-                groupValue: selectedDateType,
-                onChanged: (value) {
-                  setState(() {
-                    selectedDateType = value!;
-                  });
-                },
-                title: const Text(
-                  'Created Date',
-                  style: TextStyle(fontSize: 12),
-                ),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            // Expanded(
-            //   child: RadioListTile<String>(
-            //     value: 'updated',
-            //     groupValue: selectedDateType,
-            //     onChanged: (value) {
-            //       setState(() {
-            //         selectedDateType = value!;
-            //       });
-            //     },
-            //     title: const Text('Updated',style: TextStyle(fontSize: 12),),
-            //     dense: true,
-            //     contentPadding: EdgeInsets.zero,
-            //   ),
-            // ),
-          ],
-        ):SizedBox.shrink(),
+        widget.currentTab == "All Leads"
+            ? Row(
+                children: [
+                  Expanded(
+                    child: RadioListTile<String>(
+                      value: 'created',
+                      groupValue: selectedDateType,
+                      onChanged: (value) {
+                        setState(() {
+                          selectedDateType = value!;
+                        });
+                      },
+                      title: const Text(
+                        'Created Date',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  // Expanded(
+                  //   child: RadioListTile<String>(
+                  //     value: 'updated',
+                  //     groupValue: selectedDateType,
+                  //     onChanged: (value) {
+                  //       setState(() {
+                  //         selectedDateType = value!;
+                  //       });
+                  //     },
+                  //     title: const Text('Updated',style: TextStyle(fontSize: 12),),
+                  //     dense: true,
+                  //     contentPadding: EdgeInsets.zero,
+                  //   ),
+                  // ),
+                ],
+              )
+            : SizedBox.shrink(),
 
         //  const SizedBox(height: 8),
-         widget.currentTab == "All Leads"?
-        Row(
-          children: [
-            // Expanded(
-            //   child: RadioListTile<String>(
-            //     value: 'created',
-            //     groupValue: selectedDateType,
-            //     onChanged: (value) {
-            //       setState(() {
-            //         selectedDateType = value!;
-            //       });
-            //     },
-            //     title: const Text('Created',style: TextStyle(fontSize: 12),),
-            //     dense: true,
-            //     contentPadding: EdgeInsets.zero,
-            //   ),
-            // ),
-            Expanded(
-              child: RadioListTile<String>(
-                value: 'updated',
-                groupValue: selectedDateType,
-                onChanged: (value) {
-                  setState(() {
-                    selectedDateType = value!;
-                  });
-                },
-                title: const Text(
-                  'Updated Date',
-                  style: TextStyle(fontSize: 12),
-                ),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ],
-        ):SizedBox.shrink(),
+        widget.currentTab == "All Leads"
+            ? Row(
+                children: [
+                  // Expanded(
+                  //   child: RadioListTile<String>(
+                  //     value: 'created',
+                  //     groupValue: selectedDateType,
+                  //     onChanged: (value) {
+                  //       setState(() {
+                  //         selectedDateType = value!;
+                  //       });
+                  //     },
+                  //     title: const Text('Created',style: TextStyle(fontSize: 12),),
+                  //     dense: true,
+                  //     contentPadding: EdgeInsets.zero,
+                  //   ),
+                  // ),
+                  Expanded(
+                    child: RadioListTile<String>(
+                      value: 'updated',
+                      groupValue: selectedDateType,
+                      onChanged: (value) {
+                        setState(() {
+                          selectedDateType = value!;
+                        });
+                      },
+                      title: const Text(
+                        'Updated Date',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
+              )
+            : SizedBox.shrink(),
 
         //const SizedBox(height: 8),
         Row(
@@ -483,7 +484,8 @@ String? selectedDateType;
             isDateFiltered = true;
             if (dateFilterMonths != null && dateFilterMonths > 0) {
               final maxTo = Common.addMonths(date, dateFilterMonths);
-              if (toDate != null && (toDate!.isBefore(date) || toDate!.isAfter(maxTo))) {
+              if (toDate != null &&
+                  (toDate!.isBefore(date) || toDate!.isAfter(maxTo))) {
                 toDate = null;
               }
             } else if (toDate != null && toDate!.isBefore(date)) {
@@ -499,7 +501,8 @@ String? selectedDateType;
             isDateFiltered = true;
             if (dateFilterMonths != null && dateFilterMonths > 0) {
               final minFrom = Common.subtractMonths(date, dateFilterMonths);
-              if (fromDate != null && (fromDate!.isBefore(minFrom) || fromDate!.isAfter(date))) {
+              if (fromDate != null &&
+                  (fromDate!.isBefore(minFrom) || fromDate!.isAfter(date))) {
                 fromDate = null;
               }
             }
@@ -557,14 +560,17 @@ String? selectedDateType;
           ],
         ),
         const SizedBox(height: 16),
-        _buildDateField('From Date', fromDateUpdated, true, toDateUpdated, (date) async {
+        _buildDateField('From Date', fromDateUpdated, true, toDateUpdated,
+            (date) async {
           final dateFilterMonths = await Common.getDateFilter();
           setState(() {
             fromDateUpdated = date;
             isDateFilteredUpdated = true;
             if (dateFilterMonths != null && dateFilterMonths > 0) {
               final maxTo = Common.addMonths(date, dateFilterMonths);
-              if (toDateUpdated != null && (toDateUpdated!.isBefore(date) || toDateUpdated!.isAfter(maxTo))) {
+              if (toDateUpdated != null &&
+                  (toDateUpdated!.isBefore(date) ||
+                      toDateUpdated!.isAfter(maxTo))) {
                 toDateUpdated = null;
               }
             } else if (toDateUpdated != null && toDateUpdated!.isBefore(date)) {
@@ -573,14 +579,17 @@ String? selectedDateType;
           });
         }),
         const SizedBox(height: 12),
-        _buildDateField('To Date', toDateUpdated, false, fromDateUpdated, (date) async {
+        _buildDateField('To Date', toDateUpdated, false, fromDateUpdated,
+            (date) async {
           final dateFilterMonths = await Common.getDateFilter();
           setState(() {
             toDateUpdated = date;
             isDateFilteredUpdated = true;
             if (dateFilterMonths != null && dateFilterMonths > 0) {
               final minFrom = Common.subtractMonths(date, dateFilterMonths);
-              if (fromDateUpdated != null && (fromDateUpdated!.isBefore(minFrom) || fromDateUpdated!.isAfter(date))) {
+              if (fromDateUpdated != null &&
+                  (fromDateUpdated!.isBefore(minFrom) ||
+                      fromDateUpdated!.isAfter(date))) {
                 fromDateUpdated = null;
               }
             }
@@ -723,8 +732,8 @@ String? selectedDateType;
     );
   }
 
-  Widget _buildDateField(
-      String label, DateTime? value, bool isFrom, DateTime? otherDate, Function(DateTime) onSelect) {
+  Widget _buildDateField(String label, DateTime? value, bool isFrom,
+      DateTime? otherDate, Function(DateTime) onSelect) {
     return InkWell(
       onTap: () async {
         final dateFilterMonths = await Common.getDateFilter();
@@ -746,7 +755,7 @@ String? selectedDateType;
             firstDate = DateTime(2000);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? lastDate;
+          initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         } else {
@@ -761,7 +770,7 @@ String? selectedDateType;
             firstDate = DateTime(2000);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? firstDate;
+          initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         }

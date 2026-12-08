@@ -1806,7 +1806,7 @@ class _DashboardLeadNewUpdatedState extends State<DashboardLeadNewUpdated>
                     firstDate = DateTime(2020);
                     lastDate = DateTime(2100);
                   }
-                  initialDate = value ?? lastDate;
+                  initialDate = value ?? now;
                   if (initialDate.isBefore(firstDate)) initialDate = firstDate;
                   if (initialDate.isAfter(lastDate)) initialDate = lastDate;
                 } else {
@@ -1821,7 +1821,7 @@ class _DashboardLeadNewUpdatedState extends State<DashboardLeadNewUpdated>
                     firstDate = DateTime(2020);
                     lastDate = DateTime(2100);
                   }
-                  initialDate = value ?? firstDate;
+                  initialDate = value ?? now;
                   if (initialDate.isBefore(firstDate)) initialDate = firstDate;
                   if (initialDate.isAfter(lastDate)) initialDate = lastDate;
                 }

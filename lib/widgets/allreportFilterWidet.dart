@@ -19,6 +19,7 @@ class AllReportFilterWidget extends StatefulWidget {
   @override
   State<AllReportFilterWidget> createState() => _AllReportFilterWidgetState();
 }
+
 class _AllReportFilterWidgetState extends State<AllReportFilterWidget> {
   String selectedCategory = 'Category';
   DateTime? createdFrom;
@@ -34,29 +35,31 @@ class _AllReportFilterWidgetState extends State<AllReportFilterWidget> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
-void initState() {
-  super.initState();
-  final now = DateTime.now();
-  createdFrom = widget.initialFilters?['created_from'] != null 
-      ? DateTime.parse(widget.initialFilters!['created_from'])
-      : DateTime(now.year, now.month, 1);
-  createdTo = widget.initialFilters?['created_to'] != null
-      ? DateTime.parse(widget.initialFilters!['created_to'])
-      : DateTime(now.year, now.month + 1, 0);
-  selectedCategoryIds = widget.initialFilters?['category_ids'] != null
-      ? Set.from(widget.initialFilters!['category_ids'])
-      : <String>{};
-  selectedFromAccountHeadIds = widget.initialFilters?['from_account_head_ids'] != null
-      ? Set.from(widget.initialFilters!['from_account_head_ids'])
-      : <String>{};
-  selectedToAccountHeadIds = widget.initialFilters?['to_account_head_ids'] != null
-      ? Set.from(widget.initialFilters!['to_account_head_ids'])
-      : <String>{};
-  selectedCreatedByIds = widget.initialFilters?['created_by_ids'] != null
-      ? Set.from(widget.initialFilters!['created_by_ids'])
-      : <String>{};
-  _loadData();
-}
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    createdFrom = widget.initialFilters?['created_from'] != null
+        ? DateTime.parse(widget.initialFilters!['created_from'])
+        : DateTime(now.year, now.month, 1);
+    createdTo = widget.initialFilters?['created_to'] != null
+        ? DateTime.parse(widget.initialFilters!['created_to'])
+        : DateTime(now.year, now.month + 1, 0);
+    selectedCategoryIds = widget.initialFilters?['category_ids'] != null
+        ? Set.from(widget.initialFilters!['category_ids'])
+        : <String>{};
+    selectedFromAccountHeadIds =
+        widget.initialFilters?['from_account_head_ids'] != null
+            ? Set.from(widget.initialFilters!['from_account_head_ids'])
+            : <String>{};
+    selectedToAccountHeadIds =
+        widget.initialFilters?['to_account_head_ids'] != null
+            ? Set.from(widget.initialFilters!['to_account_head_ids'])
+            : <String>{};
+    selectedCreatedByIds = widget.initialFilters?['created_by_ids'] != null
+        ? Set.from(widget.initialFilters!['created_by_ids'])
+        : <String>{};
+    _loadData();
+  }
 
   Future<void> _loadData() async {
     final masterData = await HttpService.expenseMasterData();
@@ -68,9 +71,13 @@ void initState() {
           staffs = masterData.data.staffList;
           filteredCategories = masterData.data.expenseType;
         }
-        if (dateFilterMonths != null && dateFilterMonths > 0 && createdTo != null) {
+        if (dateFilterMonths != null &&
+            dateFilterMonths > 0 &&
+            createdTo != null) {
           final minFrom = Common.subtractMonths(createdTo!, dateFilterMonths);
-          if (createdFrom != null && (createdFrom!.isBefore(minFrom) || createdFrom!.isAfter(createdTo!))) {
+          if (createdFrom != null &&
+              (createdFrom!.isBefore(minFrom) ||
+                  createdFrom!.isAfter(createdTo!))) {
             createdFrom = minFrom;
           }
         }
@@ -84,8 +91,15 @@ void initState() {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20)),
-        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.5), spreadRadius: 3, blurRadius: 7, offset: const Offset(0, -3))],
+        borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20), topRight: Radius.circular(20)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.grey.withOpacity(0.5),
+              spreadRadius: 3,
+              blurRadius: 7,
+              offset: const Offset(0, -3))
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -108,7 +122,10 @@ void initState() {
       children: [
         const Text(
           'Filters',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF2E3A59)),
+          style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF2E3A59)),
         ),
         IconButton(
           icon: const Icon(Icons.close, color: Color(0xFF2E3A59)),
@@ -121,7 +138,9 @@ void initState() {
   Widget _buildFilterBody() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: const Color(0xFFF7F9FC), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF7F9FC),
+          borderRadius: BorderRadius.circular(12)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -134,7 +153,13 @@ void initState() {
   }
 
   Widget _buildFilterCategories() {
-    final categories = [ 'Category', 'From Account', 'To Account','Transaction Date', 'Created By'];
+    final categories = [
+      'Category',
+      'From Account',
+      'To Account',
+      'Transaction Date',
+      'Created By'
+    ];
 
     return Expanded(
       child: Column(
@@ -144,7 +169,9 @@ void initState() {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: _buildFilterCategory(
                     title,
-                    title == 'Transaction Date' ? Icons.date_range : Icons.account_circle,
+                    title == 'Transaction Date'
+                        ? Icons.date_range
+                        : Icons.account_circle,
                   ),
                 ))
             .toList(),
@@ -152,7 +179,7 @@ void initState() {
     );
   }
 
-   Widget _buildFilterCategory(String title, IconData icon) {
+  Widget _buildFilterCategory(String title, IconData icon) {
     final isSelected = selectedCategory == title;
     final hasFilters = _hasFiltersForCategory(title);
 
@@ -230,9 +257,11 @@ void initState() {
       case 'Transaction Date':
         return Column(
           children: [
-            _buildDateField("From", createdFrom, true, (d) => setState(() => createdFrom = d)),
+            _buildDateField("From", createdFrom, true,
+                (d) => setState(() => createdFrom = d)),
             const SizedBox(height: 18),
-            _buildDateField("To", createdTo, false, (d) => setState(() => createdTo = d)),
+            _buildDateField(
+                "To", createdTo, false, (d) => setState(() => createdTo = d)),
           ],
         );
 
@@ -304,7 +333,9 @@ void initState() {
         const SizedBox(height: 8),
         Container(
           height: 250,
-          decoration: BoxDecoration(border: Border.all(color: const Color(0xFFC5CEE0)), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFC5CEE0)),
+              borderRadius: BorderRadius.circular(8)),
           child: ListView.builder(
             itemCount: filteredItems.length,
             itemBuilder: (context, index) {
@@ -337,7 +368,8 @@ void initState() {
     );
   }
 
-  Widget _buildDateField(String label, DateTime? value, bool isFrom, Function(DateTime) onSelect) {
+  Widget _buildDateField(
+      String label, DateTime? value, bool isFrom, Function(DateTime) onSelect) {
     final display = value != null ? _formatter.format(value) : 'Select';
     return GestureDetector(
       onTap: () async {
@@ -360,7 +392,7 @@ void initState() {
             firstDate = DateTime(2020);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? lastDate;
+          initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         } else {
@@ -375,7 +407,7 @@ void initState() {
             firstDate = DateTime(2020);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? firstDate;
+         initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         }
@@ -394,7 +426,8 @@ void initState() {
               if (dateFilterMonths != null && dateFilterMonths > 0) {
                 final maxTo = Common.addMonths(picked, dateFilterMonths);
                 if (createdTo != null &&
-                    (createdTo!.isBefore(picked) || createdTo!.isAfter(maxTo))) {
+                    (createdTo!.isBefore(picked) ||
+                        createdTo!.isAfter(maxTo))) {
                   createdTo = null; // Clear/reset To date if invalid
                 }
               } else if (createdTo != null && createdTo!.isBefore(picked)) {
@@ -408,7 +441,8 @@ void initState() {
               if (dateFilterMonths != null && dateFilterMonths > 0) {
                 final minFrom = Common.subtractMonths(picked, dateFilterMonths);
                 if (createdFrom != null &&
-                    (createdFrom!.isBefore(minFrom) || createdFrom!.isAfter(picked))) {
+                    (createdFrom!.isBefore(minFrom) ||
+                        createdFrom!.isAfter(picked))) {
                   createdFrom = null; // Clear/reset From date if invalid
                 }
               } else if (createdFrom != null && createdFrom!.isAfter(picked)) {
@@ -423,7 +457,8 @@ void initState() {
         children: [
           const Icon(Icons.calendar_today, size: 20, color: Color(0xFF3366FF)),
           const SizedBox(width: 8),
-          Text('$label: $display', style: const TextStyle(fontSize: 14, color: Color(0xFF2E3A59))),
+          Text('$label: $display',
+              style: const TextStyle(fontSize: 14, color: Color(0xFF2E3A59))),
         ],
       ),
     );
@@ -437,12 +472,14 @@ void initState() {
           onPressed: _applyFilters,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF3366FF),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           ),
           child: const Text(
             'Apply Filters',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
       ],

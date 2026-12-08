@@ -270,35 +270,38 @@ class _ReceiptListFilterWidgetState extends State<ReceiptListFilterWidget> {
       case 'Receipt Date':
         return Column(
           children: [
-            _buildDateField(
-                "From", createdFrom, true, createdTo, (d) async {
-                  final dateFilterMonths = await Common.getDateFilter();
-                  setState(() {
-                    createdFrom = d;
-                    if (dateFilterMonths != null && dateFilterMonths > 0) {
-                      final maxTo = Common.addMonths(d, dateFilterMonths);
-                      if (createdTo != null && (createdTo!.isBefore(d) || createdTo!.isAfter(maxTo))) {
-                        createdTo = null;
-                      }
-                    } else if (createdTo != null && createdTo!.isBefore(d)) {
-                      createdTo = null;
-                    }
-                  });
-                }),
+            _buildDateField("From", createdFrom, true, createdTo, (d) async {
+              final dateFilterMonths = await Common.getDateFilter();
+              setState(() {
+                createdFrom = d;
+                if (dateFilterMonths != null && dateFilterMonths > 0) {
+                  final maxTo = Common.addMonths(d, dateFilterMonths);
+                  if (createdTo != null &&
+                      (createdTo!.isBefore(d) || createdTo!.isAfter(maxTo))) {
+                    createdTo = null;
+                  }
+                } else if (createdTo != null && createdTo!.isBefore(d)) {
+                  createdTo = null;
+                }
+              });
+            }),
             const SizedBox(height: 20),
-            _buildDateField(
-                "To", createdTo, false, createdFrom, (d) async {
-                  final dateFilterMonths = await Common.getDateFilter();
-                  setState(() {
-                    createdTo = d;
-                    if (d != null && dateFilterMonths != null && dateFilterMonths > 0) {
-                      final minFrom = Common.subtractMonths(d, dateFilterMonths);
-                      if (createdFrom != null && (createdFrom!.isBefore(minFrom) || createdFrom!.isAfter(d))) {
-                        createdFrom = null;
-                      }
-                    }
-                  });
-                }),
+            _buildDateField("To", createdTo, false, createdFrom, (d) async {
+              final dateFilterMonths = await Common.getDateFilter();
+              setState(() {
+                createdTo = d;
+                if (d != null &&
+                    dateFilterMonths != null &&
+                    dateFilterMonths > 0) {
+                  final minFrom = Common.subtractMonths(d, dateFilterMonths);
+                  if (createdFrom != null &&
+                      (createdFrom!.isBefore(minFrom) ||
+                          createdFrom!.isAfter(d))) {
+                    createdFrom = null;
+                  }
+                }
+              });
+            }),
           ],
         );
       default:
@@ -306,8 +309,8 @@ class _ReceiptListFilterWidgetState extends State<ReceiptListFilterWidget> {
     }
   }
 
-  Widget _buildDateField(
-      String label, DateTime? value, bool isFrom, DateTime? otherDate, Function(DateTime) onSelect) {
+  Widget _buildDateField(String label, DateTime? value, bool isFrom,
+      DateTime? otherDate, Function(DateTime) onSelect) {
     final display = value != null ? _formatter.format(value) : 'Select';
     return GestureDetector(
       onTap: () async {
@@ -330,7 +333,7 @@ class _ReceiptListFilterWidgetState extends State<ReceiptListFilterWidget> {
             firstDate = DateTime(2020);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? lastDate;
+          initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         } else {
@@ -345,7 +348,7 @@ class _ReceiptListFilterWidgetState extends State<ReceiptListFilterWidget> {
             firstDate = DateTime(2020);
             lastDate = DateTime(2100);
           }
-          initialDate = value ?? firstDate;
+          initialDate = value ?? now;
           if (initialDate.isBefore(firstDate)) initialDate = firstDate;
           if (initialDate.isAfter(lastDate)) initialDate = lastDate;
         }

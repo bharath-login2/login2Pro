@@ -2205,7 +2205,7 @@ class _DashboardLeadNewUpdatedTwoState extends State<DashboardLeadNewUpdatedTwo>
                       firstDate = DateTime(2020);
                       lastDate = DateTime(2100);
                     }
-                    initialDate = value ?? lastDate;
+                    initialDate = value ?? now;
                     if (initialDate.isBefore(firstDate))
                       initialDate = firstDate;
                     if (initialDate.isAfter(lastDate)) initialDate = lastDate;
@@ -2222,7 +2222,7 @@ class _DashboardLeadNewUpdatedTwoState extends State<DashboardLeadNewUpdatedTwo>
                       firstDate = DateTime(2020);
                       lastDate = DateTime(2100);
                     }
-                    initialDate = value ?? firstDate;
+                  initialDate = value ?? now;
                     if (initialDate.isBefore(firstDate))
                       initialDate = firstDate;
                     if (initialDate.isAfter(lastDate)) initialDate = lastDate;
@@ -5363,8 +5363,7 @@ class _DashboardLeadNewUpdatedTwoState extends State<DashboardLeadNewUpdatedTwo>
           pageName: 'Dashboard',
           autoExpandFollowup: autoExpandFollowup,
           onDataChanged: () {
-            _refreshLeadData(index,
-                callMasterId: targetCallMasterId);
+            _refreshLeadData(index, callMasterId: targetCallMasterId);
           },
         ),
       );
