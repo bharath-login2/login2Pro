@@ -16349,6 +16349,7 @@ class HttpService {
         "${await Config.getUrl()}edit_rent_return",
         data: formData,
       );
+      print("getRentReturnList response: ${response.data}");
       if (response.statusCode == 200 &&
           (response.data['status'] == true ||
               response.data['status'] == 'success')) {

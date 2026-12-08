@@ -169,6 +169,7 @@ class Item {
   String returnItemId;
   String itemId;
   String productName;
+  double purchasePrice;
   String qtyRented;
   String returning;
   String damaged;
@@ -183,6 +184,7 @@ class Item {
     required this.returnItemId,
     required this.itemId,
     required this.productName,
+    this.purchasePrice = 0.0,
     required this.qtyRented,
     required this.returning,
     required this.damaged,
@@ -194,18 +196,27 @@ class Item {
     this.missingCharge = '',
   });
 
+  static double _parseDouble(dynamic val) {
+    if (val == null) return 0.0;
+    if (val is num) return val.toDouble();
+    final s = val.toString().trim();
+    if (s.isEmpty || s.toLowerCase() == 'null') return 0.0;
+    return double.tryParse(s) ?? 0.0;
+  }
+
   factory Item.fromJson(Map<String, dynamic> json) {
     return Item(
       returnItemId: json['return_item_id']?.toString() ?? '',
       itemId: json['item_id']?.toString() ?? '',
-      productName: json['product_name'] ?? '',
-      qtyRented: json['qty_rented']?.toString() ?? '',
-      returning: json['returning']?.toString() ?? '',
-      damaged: json['damaged']?.toString() ?? '',
-      missing: json['missing']?.toString() ?? '',
-      days: json['days']?.toString() ?? '',
-      ratePerDay: json['rate_per_day']?.toString() ?? '',
-      total: json['total']?.toString() ?? '',
+      productName: json['product_name']?.toString() ?? '',
+      purchasePrice: _parseDouble(json['purchase_price']),
+      qtyRented: json['qty_rented']?.toString() ?? '0',
+      returning: json['returning']?.toString() ?? '0',
+      damaged: json['damaged']?.toString() ?? '0',
+      missing: json['missing']?.toString() ?? '0',
+      days: json['days']?.toString() ?? '1',
+      ratePerDay: json['rate_per_day']?.toString() ?? '0.00',
+      total: json['total']?.toString() ?? '0.00',
       damageCharge: json['damage_charge']?.toString() ?? '',
       missingCharge: json['missing_charge']?.toString() ?? '',
     );
@@ -216,6 +227,7 @@ class Item {
       'return_item_id': returnItemId,
       'item_id': itemId,
       'product_name': productName,
+      'purchase_price': purchasePrice,
       'qty_rented': qtyRented,
       'returning': returning,
       'damaged': damaged,

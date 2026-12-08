@@ -151,6 +151,14 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     setState(() => _isLoading = false);
   }
 
+  int _parseIntSafe(dynamic val) {
+    if (val == null) return 0;
+    if (val is int) return val;
+    if (val is num) return val.toInt();
+    final s = val.toString().trim();
+    return int.tryParse(s) ?? double.tryParse(s)?.toInt() ?? 0;
+  }
+
   Future<void> _loadEditDetails() async {
     final response = await HttpService.getRentReturnList(widget.returnId!);
     if (response != null && response.status) {
@@ -166,7 +174,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
         _invoiceNoController.text = data.invoiceNo;
         _rentReturnIdController.text = data.returnNo;
         _grandTotal = double.tryParse(data.grandTotal) ?? 0.0;
-        
+
         _savedEditItemCharges.clear();
         for (final item in response.data.items) {
           if (item.itemId.isNotEmpty) {
@@ -179,32 +187,49 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           }
         }
         _productRows = response.data.items.map((item) {
+          final int qtyRented = _parseIntSafe(item.qtyRented);
+          final int returning = _parseIntSafe(item.returning);
+          final int damaged = _parseIntSafe(item.damaged);
+          final int missing = _parseIntSafe(item.missing);
+          final int effectiveMax =
+              qtyRented > 0 ? qtyRented : (returning + damaged + missing);
+
           final row = RentalReturnRow()
             ..selectedProductId = item.itemId
             ..productName = item.productName
             ..unitPrice = double.tryParse(item.ratePerDay) ?? 0.0
-            ..returningQty = int.tryParse(item.returning) ?? 0
-            ..damagedQty = int.tryParse(item.damaged) ?? 0
-            ..missingQty = 0
-            ..maxQty = int.tryParse(item.qtyRented) ?? 0
-            ..isReturning = (int.tryParse(item.returning) ?? 0) > 0
-            ..isDamaged = (int.tryParse(item.damaged) ?? 0) > 0
-            ..isMissing = false
+            ..purchasePrice = item.purchasePrice
+            ..returningQty = returning
+            ..damagedQty = damaged
+            ..missingQty = missing
+            ..issuedQty = effectiveMax
+            ..maxQty = effectiveMax
+            ..isReturning = returning > 0
+            ..isDamaged = damaged > 0
+            ..isMissing = missing > 0
             ..ratePerDayController.text = item.ratePerDay
             ..noOfDaysController.text = item.days
             ..totalController.text = item.total;
+
+          if (!_autoFillDamageCharge && item.damageCharge.trim().isNotEmpty) {
+            row.damageChargeController.text = item.damageCharge.trim();
+          }
+          if (!_autoFillMissingCharge && item.missingCharge.trim().isNotEmpty) {
+            row.missingChargeController.text = item.missingCharge.trim();
+          }
+          _recalculateRowInternal(row);
           return row;
         }).toList();
       });
-      
+
       await Future.wait([
         _loadLocations(),
         _loadCustomerStaff(),
         _loadRentIds(),
       ]);
       await _fetchReturnDetails();
-      
-      _calculateSummary();
+
+      _syncChargesToSummary();
     }
   }
 
@@ -395,51 +420,86 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           final String issuedDateStr = data.data.issuedDate;
           
           final bool isEditMode = widget.returnId != null;
-          _productRows = data.data.items.map((item) {
-            final saved = isEditMode
-                ? (_savedEditItemCharges[item.id] ??
-                    _savedEditItemCharges[item.productId])
-                : null;
-            final int initialReturningQty = isEditMode ? item.returnedQty : 0;
-            final int initialDamagedQty =
-                isEditMode ? (int.tryParse(saved?['damaged'] ?? '') ?? 0) : 0;
-            final int initialMissingQty =
-                isEditMode ? (int.tryParse(saved?['missing'] ?? '') ?? 0) : 0;
-            final int maxAvailableQty = isEditMode
-                ? (item.qtyRemaining +
-                    item.returnedQty +
-                    initialDamagedQty +
-                    initialMissingQty)
-                : item.qtyRemaining;
-            final row = RentalReturnRow()
-              ..selectedProductId = item.id
-              ..productName = item.productName
-              ..unitPrice = double.tryParse(item.unitPrice) ?? 0.0
-              ..purchasePrice = item.purchasePrice
-              ..maxQty = maxAvailableQty
-              ..returningQty = initialReturningQty
-              ..damagedQty = initialDamagedQty
-              ..missingQty = initialMissingQty
-              ..isReturning = initialReturningQty > 0
-              ..isDamaged = initialDamagedQty > 0
-              ..isMissing = initialMissingQty > 0
-              ..noOfDaysController.text = _calculateDuration(issuedDateStr);
+          final bool hasExistingEditRows = isEditMode &&
+              _productRows.any((r) =>
+                  r.selectedProductId != null &&
+                  r.selectedProductId!.trim().isNotEmpty);
 
-            row.ratePerDayController.text = row.unitPrice.toStringAsFixed(2);
-            if (!_autoFillDamageCharge) {
-              final savedDamageCharge = (saved?['damage_charge'] ?? '').trim();
-              row.damageChargeController.text =
-                  savedDamageCharge.isNotEmpty ? savedDamageCharge : "0.00";
+          if (hasExistingEditRows) {
+            // Preserve edit_rent_return product quantities/fields and enrich purchasePrice if needed
+            for (final row in _productRows) {
+              ReturnItem? matched;
+              for (final item in data.data.items) {
+                if (item.productId == row.selectedProductId ||
+                    item.id == row.selectedProductId) {
+                  matched = item;
+                  break;
+                }
+              }
+              if (matched != null) {
+                if (row.purchasePrice <= 0 && matched.purchasePrice > 0) {
+                  row.purchasePrice = matched.purchasePrice;
+                }
+                if (row.issuedQty <= 0 && matched.qty > 0) {
+                  row.issuedQty = matched.qty;
+                  row.maxQty = matched.qty;
+                }
+              }
+              _recalculateRowInternal(row);
             }
-            if (!_autoFillMissingCharge) {
-              final savedMissingCharge =
-                  (saved?['missing_charge'] ?? '').trim();
-              row.missingChargeController.text =
-                  savedMissingCharge.isNotEmpty ? savedMissingCharge : "0.00";
-            }
-            _recalculateRowInternal(row);
-            return row;
-          }).toList();
+          } else {
+            _productRows = data.data.items.map((item) {
+              final saved = isEditMode
+                  ? (_savedEditItemCharges[item.id] ??
+                      _savedEditItemCharges[item.productId])
+                  : null;
+              final int initialReturningQty = isEditMode ? item.returnedQty : 0;
+              final int initialDamagedQty = isEditMode
+                  ? _parseIntSafe(saved?['damaged'])
+                  : 0;
+              final int initialMissingQty = isEditMode
+                  ? _parseIntSafe(saved?['missing'])
+                  : 0;
+              final int maxAvailableQty = isEditMode
+                  ? (item.qty > 0
+                      ? item.qty
+                      : (item.qtyRemaining +
+                          item.returnedQty +
+                          initialDamagedQty +
+                          initialMissingQty))
+                  : item.qtyRemaining;
+              final row = RentalReturnRow()
+                ..selectedProductId = item.id
+                ..productName = item.productName
+                ..unitPrice = double.tryParse(item.unitPrice) ?? 0.0
+                ..purchasePrice = item.purchasePrice
+                ..issuedQty = item.qty
+                ..maxQty = maxAvailableQty
+                ..returningQty = initialReturningQty
+                ..damagedQty = initialDamagedQty
+                ..missingQty = initialMissingQty
+                ..isReturning = initialReturningQty > 0
+                ..isDamaged = initialDamagedQty > 0
+                ..isMissing = initialMissingQty > 0
+                ..noOfDaysController.text = _calculateDuration(issuedDateStr);
+
+              row.ratePerDayController.text = row.unitPrice.toStringAsFixed(2);
+              if (!_autoFillDamageCharge) {
+                final savedDamageCharge =
+                    (saved?['damage_charge'] ?? '').trim();
+                row.damageChargeController.text =
+                    savedDamageCharge.isNotEmpty ? savedDamageCharge : "0.00";
+              }
+              if (!_autoFillMissingCharge) {
+                final savedMissingCharge =
+                    (saved?['missing_charge'] ?? '').trim();
+                row.missingChargeController.text =
+                    savedMissingCharge.isNotEmpty ? savedMissingCharge : "0.00";
+              }
+              _recalculateRowInternal(row);
+              return row;
+            }).toList();
+          }
 
           if (_productRows.isEmpty) {
             _productRows = [RentalReturnRow()];
@@ -592,6 +652,22 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
       return;
     }
 
+    for (final row in _productRows) {
+      if (row.selectedProductId == null) continue;
+      final totalEntered = row.returningQty + row.damagedQty + row.missingQty;
+      if (row.maxQty > 0 && totalEntered > row.maxQty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Total quantity ($totalEntered) for ${row.productName ?? "product"} cannot exceed allowed quantity (${row.maxQty}).',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+    }
+
     if (_selectedPaymentStatus == 'Paid' ||
         _selectedPaymentStatus == 'Partial') {
       if (_paymentCollectedByStaffId == null) {
@@ -650,7 +726,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             .where((row) => row.selectedProductId != null)
             .map((row) => {
                   'material_id': row.selectedProductId,
-                  'quantity': row.returningQty.toString(),
+                  'quantity': row.issuedQty.toString(),
                   'returning_quantity': row.returningQty.toString(),
                   'damaged_quantity': row.damagedQty.toString(),
                   'missing_quantity': row.missingQty.toString(),
@@ -678,7 +754,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             .map((row) => {
                   'id': row.id,
                   'product_id': row.productId,
-                  'quantity': row.returningQty.toString(),
+                  'quantity': row.totalQty.toInt().toString(),
                   'returning_qty': row.returningQty.toString(),
                   'damaged_qty': row.damagedQty.toString(),
                   // 'missing_qty': row.missingQty.toString(),
@@ -780,59 +856,126 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
 
   Widget _buildProductRow(int index) {
     final row = _productRows[index];
+    final int totalSelectedQty =
+        row.returningQty + row.damagedQty + row.missingQty;
+    final int allowedQty = row.maxQty > 0 ? row.maxQty : row.issuedQty;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Product Header + Issued / Accounted Quantity Badges
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.inventory, color: Colors.blue, size: 16),
-                  const SizedBox(width: 6),
-                  Text(
-                    row.productName ?? 'Product ${index + 1}',
-                    style: const TextStyle(
-                      fontSize: 13,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2a86c9).withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.inventory_2_outlined,
+                  color: Color(0xFF2a86c9),
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  row.productName ?? 'Product ${index + 1}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2a86c9).withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Issued: ${row.issuedQty}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF2a86c9),
+                  ),
+                ),
+              ),
+              if (allowedQty > 0) ...[
+                const SizedBox(width: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: totalSelectedQty > allowedQty
+                        ? Colors.red.withOpacity(0.12)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$totalSelectedQty/$allowedQty',
+                    style: TextStyle(
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
+                      color: totalSelectedQty > allowedQty
+                          ? Colors.red
+                          : const Color(0xFF475569),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ],
           ),
-          Row(
+          const SizedBox(height: 10),
+          // Status Toggle Pills (Returning / Damaged / Missing)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              _buildCompactCheckbox(
+              _buildStatusToggleChip(
                 label: 'Returning',
-                value: row.isReturning,
-                onChanged: (val) {
+                selected: row.isReturning,
+                activeColor: const Color(0xFF2a86c9),
+                onTap: () {
                   setState(() {
-                    row.isReturning = val ?? false;
+                    row.isReturning = !row.isReturning;
                     if (!row.isReturning) {
                       row.returningQty = 0;
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }
                   });
                 },
               ),
-              const SizedBox(width: 8),
-              _buildCompactCheckbox(
+              _buildStatusToggleChip(
                 label: 'Damaged',
-                value: row.isDamaged,
-                onChanged: (val) {
+                selected: row.isDamaged,
+                activeColor: const Color(0xFFD97706),
+                onTap: () {
                   setState(() {
-                    row.isDamaged = val ?? false;
+                    row.isDamaged = !row.isDamaged;
                     if (!row.isDamaged) {
                       row.damagedQty = 0;
                       if (_autoFillDamageCharge) {
@@ -844,13 +987,13 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   });
                 },
               ),
-              const SizedBox(width: 8),
-              _buildCompactCheckbox(
+              _buildStatusToggleChip(
                 label: 'Missing',
-                value: row.isMissing,
-                onChanged: (val) {
+                selected: row.isMissing,
+                activeColor: const Color(0xFFDC2626),
+                onTap: () {
                   setState(() {
-                    row.isMissing = val ?? false;
+                    row.isMissing = !row.isMissing;
                     if (!row.isMissing) {
                       row.missingQty = 0;
                       if (_autoFillMissingCharge) {
@@ -865,26 +1008,29 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             ],
           ),
           if (row.isReturning || row.isDamaged || row.isMissing) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Row(
               children: [
                 if (row.isReturning)
                   _buildQuantitySelector(
                     'Returning Qty *',
                     row.returningQty,
-                    (row.maxQty - row.damagedQty - row.missingQty),
+                    (row.maxQty - row.damagedQty - row.missingQty)
+                        .clamp(0, row.maxQty),
                     (val) => setState(() {
                       row.returningQty = val;
                       _recalculateRowInternal(row);
-                      _calculateSummary();
+                      _syncChargesToSummary();
                     }),
                   ),
-                if (row.isReturning && (row.isDamaged || row.isMissing)) const SizedBox(width: 6),
+                if (row.isReturning && (row.isDamaged || row.isMissing))
+                  const SizedBox(width: 6),
                 if (row.isDamaged)
                   _buildQuantitySelector(
                     'Damaged Qty',
                     row.damagedQty,
-                    (row.maxQty - row.returningQty - row.missingQty),
+                    (row.maxQty - row.returningQty - row.missingQty)
+                        .clamp(0, row.maxQty),
                     (val) => setState(() {
                       row.damagedQty = val;
                       _recalculateRowInternal(row);
@@ -896,7 +1042,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   _buildQuantitySelector(
                     'Missing Qty',
                     row.missingQty,
-                    (row.maxQty - row.returningQty - row.damagedQty),
+                    (row.maxQty - row.returningQty - row.damagedQty)
+                        .clamp(0, row.maxQty),
                     (val) => setState(() {
                       row.missingQty = val;
                       _recalculateRowInternal(row);
@@ -940,6 +1087,53 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStatusToggleChip({
+    required String label,
+    required bool selected,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? activeColor.withOpacity(0.12)
+              : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? activeColor : const Color(0xFFCBD5E1),
+            width: selected ? 1.2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 15,
+              color: selected ? activeColor : const Color(0xFF94A3B8),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? activeColor : const Color(0xFF475569),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1092,31 +1286,6 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCompactCheckbox(
-      {required String label,
-      required bool value,
-      required ValueChanged<bool?> onChanged}) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: 24,
-            width: 24,
-            child: Checkbox(
-              value: value,
-              onChanged: onChanged,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(label, style: const TextStyle(fontSize: 12)),
         ],
       ),
     );
@@ -2650,6 +2819,7 @@ class RentalReturnRow {
   int returningQty = 0;
   int damagedQty = 0;
   int missingQty = 0;
+  int issuedQty = 0;
   int maxQty = 0;
   bool isReturning = false;
   bool isDamaged = false;
