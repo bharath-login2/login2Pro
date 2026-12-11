@@ -113,6 +113,8 @@ class RentIssue {
   final String locationName;
   final String collectedStaffName;
   final String rentType;
+  final String workTypeId;
+  final String workTypeName;
 
   RentIssue({
     required this.id,
@@ -147,6 +149,8 @@ class RentIssue {
     required this.locationName,
     required this.collectedStaffName,
     required this.rentType,
+    required this.workTypeId,
+    required this.workTypeName,
   });
 
   factory RentIssue.fromJson(Map<String, dynamic> json) {
@@ -170,7 +174,8 @@ class RentIssue {
       discount: json['discount']?.toString() ?? '0.00',
       otherExpenses: json['other_expenses']?.toString() ?? '0.00',
       loadingCharges: json['loading_charges']?.toString() ?? '0.00',
-      transportationCharges: json['transportation_charges']?.toString() ?? '0.00',
+      transportationCharges:
+          json['transportation_charges']?.toString() ?? '0.00',
       grandTotal: json['grand_total']?.toString() ?? '0.00',
       createdBy: json['created_by']?.toString() ?? '',
       createdAt: json['created_at']?.toString() ?? '',
@@ -183,6 +188,8 @@ class RentIssue {
       locationName: json['location_name']?.toString() ?? '',
       collectedStaffName: json['collected_staff_name']?.toString() ?? '',
       rentType: json['rent_type']?.toString().toLowerCase() ?? 'daily',
+      workTypeId: json['rental_work_type_id']?.toString() ?? '',
+      workTypeName: json['work_type_name']?.toString() ?? '',
     );
   }
 
@@ -220,6 +227,8 @@ class RentIssue {
       'location_name': locationName,
       'collected_staff_name': collectedStaffName,
       'rent_type': rentType,
+      'rental_work_type_id': workTypeId,
+      'work_type_name': workTypeName,
     };
   }
 }
@@ -408,8 +417,7 @@ class AddressDetail {
       name: json['name']?.toString() ?? '',
       contactNoCountryCode: json['contact_no_country_code']?.toString() ?? '',
       contactNo: json['contact_no']?.toString() ?? '',
-      whatsappNoCountryCode:
-          json['whatsapp_no_country_code']?.toString() ?? '',
+      whatsappNoCountryCode: json['whatsapp_no_country_code']?.toString() ?? '',
       whatsappNumber: json['whatsapp_number']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       address1: json['address1']?.toString() ?? '',
@@ -471,7 +479,8 @@ class RentIssueLabour {
   });
 
   factory RentIssueLabour.fromJson(Map<String, dynamic> json) {
-    final rawRateType = (json['rate_type'] ?? 'daily').toString().trim().toLowerCase();
+    final rawRateType =
+        (json['rate_type'] ?? 'daily').toString().trim().toLowerCase();
     return RentIssueLabour(
       id: json['id']?.toString() ?? '',
       rentIssueId: json['rent_issue_id']?.toString() ?? '',

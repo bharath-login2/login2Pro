@@ -76,6 +76,7 @@ class RentReturn {
   String? deletedBy;
   String? customerName;
   String? locationName;
+  String? workTypeName;
 
   RentReturn({
     this.id,
@@ -101,6 +102,7 @@ class RentReturn {
     this.deletedBy,
     this.customerName,
     this.locationName,
+    this.workTypeName,
   });
 
   RentReturn.fromJson(Map<String, dynamic> json) {
@@ -127,6 +129,7 @@ class RentReturn {
     deletedBy = json['deleted_by'];
     customerName = json['customer_name'];
     locationName = json['location_name'];
+    workTypeName = json['work_type_name'];
   }
 
   Map<String, dynamic> toJson() {
@@ -154,6 +157,7 @@ class RentReturn {
     data['deleted_by'] = deletedBy;
     data['customer_name'] = customerName;
     data['location_name'] = locationName;
+    data['work_type_name'] = workTypeName;
     return data;
   }
 }

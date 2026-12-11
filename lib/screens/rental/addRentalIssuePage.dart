@@ -9,6 +9,7 @@ import 'package:login2/models/lead_management/materialModel.dart';
 import 'package:login2/models/rental/rentalCustomerLocations.dart';
 import 'package:login2/models/rental/rentalCollectedByStaffList.dart' as rcs;
 import 'package:login2/models/rental/staffRateListModel.dart';
+import 'package:login2/models/rental/workTypeModel.dart';
 import 'package:login2/screens/accounts/clients/addClients.dart';
 import 'package:login2/service/service.dart';
 
@@ -102,6 +103,8 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
   List<Staff> _staffs = [];
   // Labour list (with hourly & daily rates)
   List<StaffRate> _staffRates = [];
+  List<WorkType> _workTypes = [];
+  String? _selectedWorkTypeId;
   List<rcs.Staff> _collectedStaffs = [];
   List<String> _paymentStatuses = ['Unpaid', 'Paid', 'Partial'];
   final List<String> _paymentMethods = ['Cash', 'Bank'];
@@ -243,6 +246,15 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
         await _loadCollectedStaffs(_selectedCustomerId!);
 
         _selectedLocationId = issue.locationId;
+        _selectedWorkTypeId =
+            issue.workTypeId.isNotEmpty ? issue.workTypeId : null;
+
+        if (_workTypes.every((w) => w.id != _selectedWorkTypeId) &&
+            issue.workTypeName.isNotEmpty) {
+          final match =
+              _workTypes.where((w) => w.workTypeName == issue.workTypeName);
+          _selectedWorkTypeId = match.isNotEmpty ? match.first.id : null;
+        }
         _selectedCollectedByStaffId = issue.collectedRent;
         _selectedStaffName = issue.collectedStaffName;
 
@@ -370,6 +382,7 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
         _loadMaterials(),
         _loadStaffs(),
         _loadStaffRates(),
+        _loadWorkTypes(),
       ]);
     } catch (e) {
       log('Error loading data: $e');
@@ -402,6 +415,13 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
     final data = await HttpService.getStaffRates();
     if (data != null && data.status) {
       setState(() => _staffRates = data.data);
+    }
+  }
+
+  Future<void> _loadWorkTypes() async {
+    final data = await HttpService.getWorkTypes();
+    if (data != null && data.status) {
+      setState(() => _workTypes = data.data);
     }
   }
 
@@ -766,6 +786,7 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
         'customer_id': _selectedCustomerId,
         'from_date': "${_fromDateController.text}:00",
         'to_date': "${_toDateController.text}:00",
+        'rental_work_type_id': _selectedWorkTypeId,
         'invoice_date': _invoiceDateController.text,
         'location': _selectedLocationId,
         'rent_type': _rentType, // 'daily' or 'hourly'
@@ -1285,48 +1306,39 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
                           children: [
                             Expanded(
                               child: _buildFormRow(
-                                "Contact Person :",
+                                "Work Type :",
                                 Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
                                   decoration: _boxDecoration(),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => _showStaffDialog(context,
-                                              isPayment: false),
-                                          child: Text(
-                                            _selectedStaffName ?? "Select",
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color:
-                                                  _selectedCollectedByStaffId !=
-                                                          null
-                                                      ? Colors.black
-                                                      : Colors.grey,
-                                            ),
-                                          ),
-                                        ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                      isExpanded: true,
+                                      value: _workTypes.any((w) =>
+                                              w.id == _selectedWorkTypeId)
+                                          ? _selectedWorkTypeId
+                                          : null,
+                                      hint: const Padding(
+                                        padding: EdgeInsets.only(left: 12),
+                                        child: Text("Select",
+                                            style: TextStyle(fontSize: 13)),
                                       ),
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => _showStaffDialog(context,
-                                            isPayment: false),
-                                        child: const Icon(Icons.arrow_drop_down,
-                                            size: 20),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      IconButton(
-                                        icon: const Icon(Icons.add_circle,
-                                            color: Colors.blue),
-                                        onPressed: () =>
-                                            _addCollectedStaffDialog(context),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                    ],
+                                      items: _workTypes
+                                          .map((w) => DropdownMenuItem<String>(
+                                                value: w.id,
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          left: 12),
+                                                  child: Text(w.workTypeName,
+                                                      style: const TextStyle(
+                                                          fontSize: 13),
+                                                      overflow: TextOverflow
+                                                          .ellipsis),
+                                                ),
+                                              ))
+                                          .toList(),
+                                      onChanged: (val) => setState(
+                                          () => _selectedWorkTypeId = val),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1348,9 +1360,8 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
                                             _invoiceDateController.text
                                                 .split(' ')[0],
                                             style: const TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.black,
-                                            ),
+                                                fontSize: 13,
+                                                color: Colors.black),
                                           ),
                                         ),
                                         const Icon(Icons.calendar_today,
@@ -1362,6 +1373,53 @@ class _AddRentalIssuePageState extends State<AddRentalIssuePage> {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+// Contact Person - full width
+                        _buildFormRow(
+                          "Contact Person :",
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: _boxDecoration(),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => _showStaffDialog(context,
+                                        isPayment: false),
+                                    child: Text(
+                                      _selectedStaffName ?? "Select",
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color:
+                                            _selectedCollectedByStaffId != null
+                                                ? Colors.black
+                                                : Colors.grey,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _showStaffDialog(context,
+                                      isPayment: false),
+                                  child: const Icon(Icons.arrow_drop_down,
+                                      size: 20),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  icon: const Icon(Icons.add_circle,
+                                      color: Colors.blue),
+                                  onPressed: () =>
+                                      _addCollectedStaffDialog(context),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),

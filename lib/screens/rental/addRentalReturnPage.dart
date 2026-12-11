@@ -31,7 +31,7 @@ class AddRentalReturnPage extends StatefulWidget {
     this.customerStaffName,
     this.returnId,
     this.issueDate,
-        this.invoiceNumber,
+    this.invoiceNumber,
   });
 
   @override
@@ -71,6 +71,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
   List<StaffRate> _staffRates = [];
   List<RentalReturnLabourRow> _labourRows = [];
   double _labourTotal = 0.0;
+  String _workTypeName = '';
   List<Staff> _customerStaff = [];
   String? _selectedRentId;
   String? _selectedStaffId;
@@ -305,6 +306,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             0.0,
             (sum, r) => sum + (double.tryParse(r.amountController.text) ?? 0.0),
           );
+          _workTypeName = response.data.rentIssue.workTypeName;
         });
         SchedulerBinding.instance.addPostFrameCallback((_) {
           for (final r in oldRows) {
@@ -359,10 +361,10 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           if (_selectedRentId != null &&
               !_rentalIssues.any((issue) => issue.id == _selectedRentId)) {
             if (widget.returnId == null) {
-               _selectedRentId = null;
-               _productRows = [RentalReturnRow()];
-               _addonReturnRows = [];
-               _details = null;
+              _selectedRentId = null;
+              _productRows = [RentalReturnRow()];
+              _addonReturnRows = [];
+              _details = null;
             }
           }
         });
@@ -418,7 +420,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           _details = data.data;
           _invoiceDateController.text = _formatDate(_details!.issuedDate);
           final String issuedDateStr = data.data.issuedDate;
-          
+
           final bool isEditMode = widget.returnId != null;
           final bool hasExistingEditRows = isEditMode &&
               _productRows.any((r) =>
@@ -454,12 +456,10 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                       _savedEditItemCharges[item.productId])
                   : null;
               final int initialReturningQty = isEditMode ? item.returnedQty : 0;
-              final int initialDamagedQty = isEditMode
-                  ? _parseIntSafe(saved?['damaged'])
-                  : 0;
-              final int initialMissingQty = isEditMode
-                  ? _parseIntSafe(saved?['missing'])
-                  : 0;
+              final int initialDamagedQty =
+                  isEditMode ? _parseIntSafe(saved?['damaged']) : 0;
+              final int initialMissingQty =
+                  isEditMode ? _parseIntSafe(saved?['missing']) : 0;
               final int maxAvailableQty = isEditMode
                   ? (item.qty > 0
                       ? item.qty
@@ -552,7 +552,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
   }
 
   void _recalculateRowInternal(RentalReturnRow row) {
-    final quantity = (row.returningQty + row.damagedQty + row.missingQty).toDouble();
+    final quantity =
+        (row.returningQty + row.damagedQty + row.missingQty).toDouble();
     final ratePerDay = double.tryParse(row.ratePerDayController.text) ?? 0;
     final noOfDays = double.tryParse(row.noOfDaysController.text) ?? 0;
     final grossAmount = quantity * ratePerDay * noOfDays;
@@ -565,17 +566,15 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     row.totalController.text = grossAmount.toStringAsFixed(2);
 
     if (_autoFillDamageCharge) {
-      final double autoDamage =
-          (row.isDamaged && row.damagedQty > 0)
-              ? row.purchasePrice * row.damagedQty
-              : 0.0;
+      final double autoDamage = (row.isDamaged && row.damagedQty > 0)
+          ? row.purchasePrice * row.damagedQty
+          : 0.0;
       row.damageChargeController.text = autoDamage.toStringAsFixed(2);
     }
     if (_autoFillMissingCharge) {
-      final double autoMissing =
-          (row.isMissing && row.missingQty > 0)
-              ? row.purchasePrice * row.missingQty
-              : 0.0;
+      final double autoMissing = (row.isMissing && row.missingQty > 0)
+          ? row.purchasePrice * row.missingQty
+          : 0.0;
       row.missingChargeController.text = autoMissing.toStringAsFixed(2);
     }
   }
@@ -604,14 +603,11 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     }
     final otherExpenses = double.tryParse(_otherExpensesController.text) ?? 0;
     final discount = double.tryParse(_discountController.text) ?? 0;
-    final loadingCharges =
-        double.tryParse(_loadingChargesController.text) ?? 0;
+    final loadingCharges = double.tryParse(_loadingChargesController.text) ?? 0;
     final transportationCharges =
         double.tryParse(_transportationChargesController.text) ?? 0;
-    final damagedCharges =
-        double.tryParse(_damagedChargesController.text) ?? 0;
-    final missingCharges =
-        double.tryParse(_missingChargesController.text) ?? 0;
+    final damagedCharges = double.tryParse(_damagedChargesController.text) ?? 0;
+    final missingCharges = double.tryParse(_missingChargesController.text) ?? 0;
 
     final invoiceAmount = totalAmount +
         otherExpenses +
@@ -647,7 +643,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     if (!hasProductAction && !hasAddonAction) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('At least one Returning, Damaged, or Missing quantity is required.')),
+            content: Text(
+                'At least one Returning, Damaged, or Missing quantity is required.')),
       );
       return;
     }
@@ -778,10 +775,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   'duration': row.durationController.text,
                   'labour_return_duration': row.durationController.text,
                   'amount': row.amountController.text,
-                  'paid_amount':
-                      row.paidAmountController.text.trim().isNotEmpty
-                          ? row.paidAmountController.text.trim()
-                          : '0.00',
+                  'paid_amount': row.paidAmountController.text.trim().isNotEmpty
+                      ? row.paidAmountController.text.trim()
+                      : '0.00',
                 })
             .toList(),
       };
@@ -908,8 +904,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
               ),
               const SizedBox(width: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: const Color(0xFF2a86c9).withOpacity(0.10),
                   borderRadius: BorderRadius.circular(20),
@@ -1192,8 +1187,7 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           TextFormField(
             controller: controller,
             readOnly: readOnly,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: TextStyle(
               fontSize: 12,
               fontWeight: readOnly ? FontWeight.w600 : FontWeight.normal,
@@ -1242,7 +1236,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                       fontWeight: FontWeight.bold)),
               if (max < 999)
                 Text('/ $max',
-                    style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                    style:
+                        const TextStyle(fontSize: 10, color: Colors.blueGrey)),
             ],
           ),
           const SizedBox(height: 4),
@@ -1389,7 +1384,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
 
                       return TableRow(
                         children: [
-                          _buildTableCell('${index + 1}', align: Alignment.center),
+                          _buildTableCell('${index + 1}',
+                              align: Alignment.center),
                           _buildTableCell(row.productName ?? ''),
                           _buildTableCell(row.totalQty.toStringAsFixed(2),
                               align: Alignment.center),
@@ -1459,7 +1455,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
               if (isMandatory)
                 const TextSpan(
                   text: ' *',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                  style:
+                      TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                 ),
             ],
           ),
@@ -1468,7 +1465,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
     );
   }
 
-  Widget _buildTableCell(String text, {Alignment align = Alignment.centerLeft}) {
+  Widget _buildTableCell(String text,
+      {Alignment align = Alignment.centerLeft}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       alignment: align,
@@ -1498,7 +1496,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           decoration: InputDecoration(
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            contentPadding:
+                const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(4),
               borderSide: BorderSide(color: Colors.grey.shade300),
@@ -1524,7 +1523,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
               );
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Cannot exceed available quantity ($maxAllowed)'),
+                  content:
+                      Text('Cannot exceed available quantity ($maxAllowed)'),
                   duration: const Duration(seconds: 1),
                 ),
               );
@@ -1542,17 +1542,23 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
       icon: Icons.summarize,
       children: [
         const SizedBox(height: 10),
-        _buildSummaryGridRow('Grand Total', _grandTotal.toStringAsFixed(2), isReadOnly: true),
+        _buildSummaryGridRow('Grand Total', _grandTotal.toStringAsFixed(2),
+            isReadOnly: true),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Other Expenses', null, controller: _otherExpensesController),
+        _buildSummaryGridRow('Other Expenses', null,
+            controller: _otherExpensesController),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Balance Amount', _balanceAmount.toStringAsFixed(2), isReadOnly: true),
+        _buildSummaryGridRow(
+            'Balance Amount', _balanceAmount.toStringAsFixed(2),
+            isReadOnly: true),
         const SizedBox(height: 8),
         _buildSummaryGridRow('Discount', null, controller: _discountController),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Loading charges', null, controller: _loadingChargesController),
+        _buildSummaryGridRow('Loading charges', null,
+            controller: _loadingChargesController),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Transportation Charges', null, controller: _transportationChargesController),
+        _buildSummaryGridRow('Transportation Charges', null,
+            controller: _transportationChargesController),
         const SizedBox(height: 8),
         _buildSummaryGridRow(
           'Damaged Charges',
@@ -1570,7 +1576,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
           showAutoTag: _autoFillMissingCharge,
         ),
         const SizedBox(height: 8),
-        _buildSummaryGridRow('Invoice Amount', _invoiceAmount.toStringAsFixed(2), isReadOnly: true),
+        _buildSummaryGridRow(
+            'Invoice Amount', _invoiceAmount.toStringAsFixed(2),
+            isReadOnly: true),
         const SizedBox(height: 8),
       ],
     );
@@ -1627,8 +1635,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                   style: const TextStyle(fontSize: 13),
                   decoration: InputDecoration(
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     fillColor: Colors.white,
                     filled: true,
                     border: OutlineInputBorder(
@@ -1677,7 +1685,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                           children: [
                             Expanded(
                               child: GestureDetector(
-                                onTap: widget.returnId != null ? null : () => _showCustomerDialog(context),
+                                onTap: widget.returnId != null
+                                    ? null
+                                    : () => _showCustomerDialog(context),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 12),
@@ -1685,7 +1695,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                     border:
                                         Border.all(color: Colors.grey.shade300),
                                     borderRadius: BorderRadius.circular(8),
-                                    color: widget.returnId != null ? Colors.grey.shade100 : Colors.grey.shade50,
+                                    color: widget.returnId != null
+                                        ? Colors.grey.shade100
+                                        : Colors.grey.shade50,
                                   ),
                                   child: Row(
                                     mainAxisAlignment:
@@ -1720,13 +1732,28 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                   border:
                                       Border.all(color: Colors.grey.shade300),
                                   borderRadius: BorderRadius.circular(8),
-                                  color: widget.returnId != null ? Colors.grey.shade100 : null,
+                                  color: widget.returnId != null
+                                      ? Colors.grey.shade100
+                                      : null,
                                 ),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButton<String>(
-                                    value: _locations.any((l) => l.id == _selectedLocationId) ? _selectedLocationId : null,
+                                    value: _locations.any(
+                                            (l) => l.id == _selectedLocationId)
+                                        ? _selectedLocationId
+                                        : null,
                                     isExpanded: true,
-                                    disabledHint: Text(_locations.firstWhere((l) => l.id == _selectedLocationId, orElse: () => LocationData(id: '', locationName: 'Site',customerId: "")).locationName, style: const TextStyle(fontSize: 12)),
+                                    disabledHint: Text(
+                                        _locations
+                                            .firstWhere(
+                                                (l) =>
+                                                    l.id == _selectedLocationId,
+                                                orElse: () => LocationData(
+                                                    id: '',
+                                                    locationName: 'Site',
+                                                    customerId: ""))
+                                            .locationName,
+                                        style: const TextStyle(fontSize: 12)),
                                     hint: const Text('Site',
                                         style: TextStyle(fontSize: 12)),
                                     icon: const Icon(Icons.arrow_drop_down,
@@ -1739,16 +1766,18 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                                 const TextStyle(fontSize: 12)),
                                       );
                                     }).toList(),
-                                    onChanged: widget.returnId != null ? null : (value) {
-                                      setState(() {
-                                        _selectedLocationId = value;
-                                        _selectedRentId = null;
-                                        _rentalIssues = [];
-                                      });
-                                      if (value != null) {
-                                        _loadRentIds();
-                                      }
-                                    },
+                                    onChanged: widget.returnId != null
+                                        ? null
+                                        : (value) {
+                                            setState(() {
+                                              _selectedLocationId = value;
+                                              _selectedRentId = null;
+                                              _rentalIssues = [];
+                                            });
+                                            if (value != null) {
+                                              _loadRentIds();
+                                            }
+                                          },
                                   ),
                                 ),
                               ),
@@ -1766,13 +1795,20 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                   border:
                                       Border.all(color: Colors.grey.shade300),
                                   borderRadius: BorderRadius.circular(8),
-                                  color: widget.returnId != null ? Colors.grey.shade100 : null,
+                                  color: widget.returnId != null
+                                      ? Colors.grey.shade100
+                                      : null,
                                 ),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButton<String>(
-                                    value: _rentalIssues.any((issue) => issue.id == _selectedRentId) ? _selectedRentId : null,
+                                    value: _rentalIssues.any((issue) =>
+                                            issue.id == _selectedRentId)
+                                        ? _selectedRentId
+                                        : null,
                                     isExpanded: true,
-                                    disabledHint: Text(_selectedRentId ?? 'Rent ID', style: const TextStyle(fontSize: 12)),
+                                    disabledHint: Text(
+                                        _selectedRentId ?? 'Rent ID',
+                                        style: const TextStyle(fontSize: 12)),
                                     hint: const Text('Rent ID',
                                         style: TextStyle(fontSize: 12)),
                                     icon: const Icon(Icons.arrow_drop_down,
@@ -1785,12 +1821,15 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                                 const TextStyle(fontSize: 12)),
                                       );
                                     }).toList(),
-                                    onChanged: widget.returnId != null ? null : (value) {
-                                      setState(() => _selectedRentId = value);
-                                      if (value != null) {
-                                        _fetchReturnDetails();
-                                      }
-                                    },
+                                    onChanged: widget.returnId != null
+                                        ? null
+                                        : (value) {
+                                            setState(
+                                                () => _selectedRentId = value);
+                                            if (value != null) {
+                                              _fetchReturnDetails();
+                                            }
+                                          },
                                   ),
                                 ),
                               ),
@@ -1807,7 +1846,10 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                 ),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButton<String>(
-                                    value: _customerStaff.any((staff) => staff.id == _selectedStaffId) ? _selectedStaffId : null,
+                                    value: _customerStaff.any((staff) =>
+                                            staff.id == _selectedStaffId)
+                                        ? _selectedStaffId
+                                        : null,
                                     isExpanded: true,
                                     hint: Text(
                                         _selectedCustomerStaffName ??
@@ -1818,7 +1860,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                                     items: _customerStaff.map((staff) {
                                       return DropdownMenuItem<String>(
                                         value: staff.id,
-                                        child: Text(staff.customerStaff ?? 'Staff',
+                                        child: Text(
+                                            staff.customerStaff ?? 'Staff',
                                             style:
                                                 const TextStyle(fontSize: 12)),
                                       );
@@ -1832,6 +1875,29 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 10),
+                        _buildFormRow(
+                          "Work Type",
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 12),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                              color: Colors.grey.shade100,
+                            ),
+                            child: Text(
+                              _workTypeName.isNotEmpty ? _workTypeName : '-',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _workTypeName.isNotEmpty
+                                    ? Colors.black
+                                    : Colors.grey,
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -1887,7 +1953,10 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
 
                                   final picked = await showDatePicker(
                                     context: context,
-                                    initialDate: DateTime.now().isAfter(firstDate) ? DateTime.now() : firstDate,
+                                    initialDate:
+                                        DateTime.now().isAfter(firstDate)
+                                            ? DateTime.now()
+                                            : firstDate,
                                     firstDate: firstDate,
                                     lastDate: DateTime(2100),
                                   );
@@ -1934,7 +2003,9 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     const SizedBox(height: 12),
                     _buildSummaryCard(),
                     const SizedBox(height: 12),
-                    widget.returnId != null ? const SizedBox() : _buildPaymentSection(),
+                    widget.returnId != null
+                        ? const SizedBox()
+                        : _buildPaymentSection(),
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
@@ -1973,8 +2044,6 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
             ),
     );
   }
-
-
 
   Widget _buildPaymentSection() {
     return _buildSectionCard(
@@ -2018,8 +2087,8 @@ class _AddRentalReturnPageState extends State<AddRentalReturnPage> {
                     keyboardType: TextInputType.number,
                     readOnly: false,
                     style: const TextStyle(fontSize: 13),
-                    decoration: _inputDecoration().copyWith(
-                        fillColor: Colors.grey.shade50),
+                    decoration: _inputDecoration()
+                        .copyWith(fillColor: Colors.grey.shade50),
                     onChanged: (val) {
                       _calculateSummary();
                     },

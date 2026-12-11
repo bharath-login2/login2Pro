@@ -86,7 +86,7 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
     );
   }
 
-   String _formatDate(String dateStr, {bool includeTime = false}) {
+  String _formatDate(String dateStr, {bool includeTime = false}) {
     if (dateStr.isEmpty) return "";
     try {
       DateTime dateTime;
@@ -118,6 +118,7 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
               _buildDetailRow("Invoice Date", _formatDate(issue.invoiceDate)),
               _buildDetailRowSmall(
                   "Duration", "${issue.fromDate} to ${issue.toDate}"),
+              _buildDetailRow("Rent Type", issue.rentType),
               _buildDetailRow("Total Days", issue.totalDays),
             ],
           ),
@@ -128,6 +129,8 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
             children: [
               _buildDetailRow("Customer", issue.customerName),
               _buildDetailRow("Work Site", issue.locationName),
+              if (issue.workTypeName.isNotEmpty)
+                _buildDetailRow("Work Type", issue.workTypeName),
               _buildDetailRow("Collected By", issue.collectedStaffName),
             ],
           ),
@@ -135,7 +138,7 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
           _buildInfoCard(
             title: "Financial Summary",
             icon: Icons.account_balance_wallet_outlined,
-            children: [ 
+            children: [
               _buildDetailRow("Sub Total", "₹ ${issue.subTotal}"),
               _buildDetailRow("GST Total", "₹ ${issue.gstTotal}"),
               _buildDetailRow("Discount", "₹ ${issue.discount}",
@@ -144,8 +147,8 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
               if (issue.transportationCharges.isNotEmpty &&
                   issue.transportationCharges != "0" &&
                   issue.transportationCharges != "0.00")
-                _buildDetailRow(
-                    "Transportation Charges", "₹ ${issue.transportationCharges}"),
+                _buildDetailRow("Transportation Charges",
+                    "₹ ${issue.transportationCharges}"),
               if (issue.loadingCharges.isNotEmpty &&
                   issue.loadingCharges != "0" &&
                   issue.loadingCharges != "0.00")
@@ -165,10 +168,10 @@ class _RentIssueDetailsPageState extends State<RentIssueDetailsPage> {
           _buildProductsSection(),
           const SizedBox(height: 16),
           _buildAddonProductsSection(),
-          _buildAddressCard(
-              "Billing Address", Icons.location_on_outlined, _details!.data.billingAddress),
-          _buildAddressCard(
-              "Shipping Address", Icons.local_shipping_outlined, _details!.data.shippingAddress),
+          _buildAddressCard("Billing Address", Icons.location_on_outlined,
+              _details!.data.billingAddress),
+          _buildAddressCard("Shipping Address", Icons.local_shipping_outlined,
+              _details!.data.shippingAddress),
         ],
       ),
     );

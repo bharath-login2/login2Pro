@@ -252,6 +252,7 @@ import 'package:login2/models/roomManagement/roomListModel.dart';
 import 'package:login2/models/roomManagement/roomNumberListModel.dart';
 import 'package:login2/models/roomManagement/roomProductsModel.dart';
 import 'package:login2/models/roomManagement/roomTypesModel.dart';
+import 'package:login2/models/rental/workTypeModel.dart';
 import 'package:login2/models/search/search.dart';
 import 'package:login2/models/serviceman/currentWorkStatusModel.dart';
 import 'package:login2/models/serviceman/customerModel.dart';
@@ -16713,6 +16714,8 @@ class HttpService {
         log("getRecentExpense error: Token not found");
         return null;
       }
+      print("hy");
+      print(returnId);
       final formData = FormData.fromMap({
         "token": token,
         "return_id": returnId,
@@ -19295,6 +19298,29 @@ class HttpService {
       }
     } catch (e) {
       log("checkDriveStatus error: $e");
+    }
+    return null;
+  }
+
+  //dropdown for rent work type
+  static Future<RentWorkTypeModel?> getWorkTypes() async {
+    final token = await Common.getSharedPref("token");
+    final data = {
+      'token': token,
+    };
+
+    try {
+      final response = await _dio.post(
+        "${await Config.getUrl()}getRentalWorkType",
+        data: FormData.fromMap(data),
+      );
+
+      if (response.statusCode == 200) {
+        print("getWorkTypes response: ${response.data}");
+        return RentWorkTypeModel.fromJson(response.data);
+      }
+    } catch (e) {
+      log("getWorkTypes error: $e");
     }
     return null;
   }

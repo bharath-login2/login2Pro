@@ -9,7 +9,8 @@ class RentalReturnDetailsPage extends StatefulWidget {
   const RentalReturnDetailsPage({super.key, required this.returnId});
 
   @override
-  State<RentalReturnDetailsPage> createState() => _RentalReturnDetailsPageState();
+  State<RentalReturnDetailsPage> createState() =>
+      _RentalReturnDetailsPageState();
 }
 
 class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
@@ -63,7 +64,9 @@ class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _details == null || _details!.status != true || _details!.data?.rentReturn == null
+          : _details == null ||
+                  _details!.status != true ||
+                  _details!.data?.rentReturn == null
               ? _buildErrorView()
               : _buildDetailsContent(),
     );
@@ -116,8 +119,10 @@ class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
             children: [
               _buildDetailRow("Return No", rentReturn.returnNo ?? ""),
               _buildDetailRow("Invoice No", rentReturn.invoiceNo ?? ""),
-              _buildDetailRow("Return Date", _formatDate(rentReturn.returnDate)),
-              _buildDetailRow("Issued Date", _formatDate(rentReturn.issuedDate)),
+              _buildDetailRow(
+                  "Return Date", _formatDate(rentReturn.returnDate)),
+              _buildDetailRow(
+                  "Issued Date", _formatDate(rentReturn.issuedDate)),
             ],
           ),
           const SizedBox(height: 16),
@@ -127,6 +132,7 @@ class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
             children: [
               _buildDetailRow("Customer", rentReturn.customerName ?? ""),
               _buildDetailRow("Work Site", rentReturn.locationName ?? ""),
+              _buildDetailRow("Work Type", rentReturn.workTypeName ?? ""),
             ],
           ),
           const SizedBox(height: 16),
@@ -134,18 +140,23 @@ class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
             title: "Financial Summary",
             icon: Icons.account_balance_wallet_outlined,
             children: [
-              _buildDetailRow("Sub Total", "₹ ${rentReturn.subTotal ?? '0.00'}"),
+              _buildDetailRow(
+                  "Sub Total", "₹ ${rentReturn.subTotal ?? '0.00'}"),
               _buildDetailRow("Discount", "₹ ${rentReturn.discount ?? '0.00'}",
                   color: Colors.orange),
-              _buildDetailRow("Other Expenses", "₹ ${rentReturn.otherExpenses ?? '0.00'}"),
-              _buildDetailRow("Advance Amount", "₹ ${rentReturn.advanceAmount ?? '0.00'}"),
+              _buildDetailRow(
+                  "Other Expenses", "₹ ${rentReturn.otherExpenses ?? '0.00'}"),
+              _buildDetailRow(
+                  "Advance Amount", "₹ ${rentReturn.advanceAmount ?? '0.00'}"),
               const Divider(height: 24),
-              _buildDetailRow("Grand Total", "₹ ${rentReturn.grandTotal ?? '0.00'}",
+              _buildDetailRow(
+                  "Grand Total", "₹ ${rentReturn.grandTotal ?? '0.00'}",
                   isBold: true, color: const Color(0xFF2a86c9)),
             ],
           ),
           const SizedBox(height: 16),
-          if (_details!.data!.items != null && _details!.data!.items!.isNotEmpty)
+          if (_details!.data!.items != null &&
+              _details!.data!.items!.isNotEmpty)
             _buildProductsSection(),
         ],
       ),
@@ -266,10 +277,13 @@ class _RentalReturnDetailsPageState extends State<RentalReturnDetailsPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item['product_name'] ?? "Product ID: ${item['product_id'] ?? 'N/A'}",
+                            Text(
+                                item['product_name'] ??
+                                    "Product ID: ${item['product_id'] ?? 'N/A'}",
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold, fontSize: 14)),
-                            Text("Returned Qty: ${item['returned_qty'] ?? '0'} | Rate: ₹${item['rate_per_day'] ?? '0.00'}",
+                            Text(
+                                "Returned Qty: ${item['returned_qty'] ?? '0'} | Rate: ₹${item['rate_per_day'] ?? '0.00'}",
                                 style: TextStyle(
                                     fontSize: 12, color: Colors.grey[600])),
                           ],
